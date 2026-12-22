@@ -4,7 +4,7 @@
 
 По мотивам выступления Александра Умрихина о пластичности мышления и готовности к изменениям рынка труда.
 
-**Онлайн-версия:** https://maximgavrikov71.github.io/career-adaptability/
+**Онлайн-версия:** https://pvlkdan.github.io/ai-career-kviz/
 
 ## Как играть
 
