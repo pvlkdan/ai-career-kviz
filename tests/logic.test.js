@@ -25,7 +25,6 @@ const BARRIER_OPTIONS = [
 const FLAG_LOCKS = [
   { roundId: 'new-demands', optionIndex: 4, flag: 'ai_tools' },
   { roundId: 'unknown-project', optionIndex: 3, flag: 'team_ally' },
-  { roundId: 'project-failure', optionIndex: 3, flag: 'ai_tools' },
   { roundId: 'horizon-2-3-years', optionIndex: 4, flag: 'market_leap' }
 ];
 
@@ -43,6 +42,13 @@ const SOFT_CONDITIONS = [
     requires: { exp: 6 },
     requirement: 'Нужно: Экспертиза 6+',
     fallback: { exp: 2, adap: -1, res: 0 }
+  },
+  {
+    roundId: 'new-demands',
+    optionIndex: 2,
+    requires: { adap: 6 },
+    requirement: 'Нужно: Адаптивность 6+',
+    fallback: { exp: -1, adap: 0, res: 1 }
   },
   {
     roundId: 'new-demands',
@@ -82,8 +88,8 @@ const SOFT_CONDITIONS = [
   {
     roundId: 'infonoise-fatigue',
     optionIndex: 3,
-    requires: { flag: 'ai_tools', maxRnt: 3 },
-    requirement: 'Нужно: отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
+    requires: { flag: 'ai_tools', maxRnt: 3, adap: 7 },
+    requirement: 'Нужно: Адаптивность 7+ и отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
     fallback: { exp: 0, adap: 1, res: -1 }
   },
   {
@@ -99,6 +105,13 @@ const SOFT_CONDITIONS = [
     requires: { flag: 'leader_aligned' },
     requirement: 'Нужно: переупаковать опыт в раунде 6',
     fallback: { exp: 0, adap: 1, res: 0 }
+  },
+  {
+    roundId: 'project-failure',
+    optionIndex: 3,
+    requires: { adap: 7 },
+    requirement: 'Нужно: Адаптивность 7+',
+    fallback: { exp: 1, adap: 0, res: 0 }
   },
   {
     roundId: 'horizon-2-3-years',
@@ -465,7 +478,7 @@ test('в версии 2.0 ровно 4 флага и каждый ставитс
   assert.equal(FLAG_SETTERS.length, 4);
 });
 
-test('барьеры, замки по флагам и мягкие условия 2.0 заданы в нужных вариантах', () => {
+test('барьеры, замки по флагам и мягкие условия 2.1.0 заданы в нужных вариантах', () => {
   const barrierCount = logic.ROUNDS.reduce(
     (sum, round) => sum + round.options.filter((option) => option.barrier === true).length,
     0
@@ -479,7 +492,7 @@ test('барьеры, замки по флагам и мягкие услови�
     (sum, round) => sum + round.options.filter((option) => option.requiresFlag !== undefined).length,
     0
   );
-  assert.equal(lockCount, 4, 'должно быть 4 замка по флагу');
+  assert.equal(lockCount, 3, 'должно быть 3 замка по флагу');
   FLAG_LOCKS.forEach(({ roundId, optionIndex, flag }) => {
     assert.equal(
       optionOf(roundId, optionIndex).requiresFlag,
@@ -492,8 +505,8 @@ test('барьеры, замки по флагам и мягкие услови�
     (sum, round) => sum + round.options.filter((option) => option.requires !== undefined).length,
     0
   );
-  assert.equal(softCount, 12, 'должно быть 12 мягких условий');
-  assert.equal(SOFT_CONDITIONS.length, 12);
+  assert.equal(softCount, 14, 'должно быть 14 мягких условий');
+  assert.equal(SOFT_CONDITIONS.length, 14);
 
   SOFT_CONDITIONS.forEach(({ roundId, optionIndex, requires, fallback }) => {
     const option = optionOf(roundId, optionIndex);
@@ -1189,7 +1202,7 @@ test('getCheckInfo: requiresFlag блокирует без флага и отк�
   assert.equal(open.lockReason, null);
 });
 
-test('замки по флагам R3 v5, R5 v4, R9 v4, R10 v5 закрыты без флага и открыты с ним', () => {
+test('замки по флагам R3 v5, R5 v4, R10 v5 закрыты без флага и открыты с ним, а R9 v4 — мягкое условие', () => {
   FLAG_LOCKS.forEach(({ roundId, optionIndex, flag }) => {
     const option = optionOf(roundId, optionIndex);
     const roundIndex = roundIndexOf(roundId);
@@ -1203,6 +1216,27 @@ test('замки по флагам R3 v5, R5 v4, R9 v4, R10 v5 закрыты б
     assert.equal(open.locked, false, `${roundId}[${optionIndex}]: должен открыться с флагом ${flag}`);
     assert.equal(open.lockReason, null);
   });
+
+  const r9v4 = optionOf('project-failure', 3);
+  const r9Index = roundIndexOf('project-failure');
+  assert.equal(r9v4.requiresFlag, undefined, 'R9 v4 больше не должен иметь requiresFlag');
+  const withoutFlagDegraded = logic.getCheckInfo(r9v4, makeState({
+    round: r9Index,
+    rnt: 0,
+    adap: 6,
+    flags: []
+  }));
+  assert.equal(withoutFlagDegraded.locked, false, 'R9 v4 доступен без флага');
+  assert.equal(withoutFlagDegraded.lockReason, null);
+  assert.equal(withoutFlagDegraded.degraded, true, 'при adap < 7 R9 v4 деградирует');
+  const withoutFlagReady = logic.getCheckInfo(r9v4, makeState({
+    round: r9Index,
+    rnt: 0,
+    adap: 7,
+    flags: []
+  }));
+  assert.equal(withoutFlagReady.locked, false, 'R9 v4 доступен без флага при adap 7');
+  assert.equal(withoutFlagReady.degraded, false, 'при adap >= 7 R9 v4 без деградации');
 });
 
 test('getCheckInfo: приоритет requiresFlag над barrier', () => {
@@ -1253,7 +1287,7 @@ test('RNT_BANDS.requirementText: maxRnt 1 → состояние «Спокой�
   });
 });
 
-test('getCheckInfo: тексты требований всех 12 мягких условий без термина RNT и числа rnt', () => {
+test('getCheckInfo: тексты требований всех 14 мягких условий без термина RNT и числа rnt', () => {
   SOFT_CONDITIONS.forEach(({ roundId, optionIndex, requirement }) => {
     const option = optionOf(roundId, optionIndex);
     const info = logic.getCheckInfo(option, makeState({ round: roundIndexOf(roundId) }));
@@ -1290,7 +1324,7 @@ test('getCheckInfo: degraded для мягких условий и состав�
   );
 });
 
-test('мягкая деградация 2.0: все 12 условий дают fallback.effect и rntDelta при невыполнении', () => {
+test('мягкая деградация 2.1: все 14 условий дают fallback.effect и rntDelta при невыполнении', () => {
   SOFT_CONDITIONS.forEach(({ roundId, optionIndex, requires }) => {
     const option = optionOf(roundId, optionIndex);
     const roundIndex = roundIndexOf(roundId);
@@ -1343,15 +1377,19 @@ test('мягкая деградация 2.0: все 12 условий дают f
       );
     });
     const reactionRnt = logic.REACTIONS[option.reaction].rnt;
+    const optionRnt = option.rntCost || 0;
     assert.equal(
       metNext.rnt,
-      logic.clamp(metState.rnt + reactionRnt, logic.MAX_RNT),
-      `${label}: rnt без fallback`
+      logic.clamp(metState.rnt + reactionRnt + optionRnt, logic.MAX_RNT),
+      `${label}: rnt без fallback (с rntCost)`
     );
     assert.equal(
       unmetNext.rnt,
-      logic.clamp(unmetState.rnt + reactionRnt + option.fallback.rntDelta, logic.MAX_RNT),
-      `${label}: rnt с fallback.rntDelta`
+      logic.clamp(
+        unmetState.rnt + reactionRnt + option.fallback.rntDelta + optionRnt,
+        logic.MAX_RNT
+      ),
+      `${label}: rnt с fallback.rntDelta и rntCost`
     );
     assert.equal(unmetNext.round, roundIndex + 1);
   });
@@ -1730,8 +1768,8 @@ test('barrierHit: при перегрузе и выборе действия с�
   let state = logic.createGame('copywriter');
   state = logic.applyChoice(state, 0);
   state = logic.applyChoice(state, 3);
-  const after = logic.applyChoice(state, 2); // «Перейти в управление», action
-  assert.equal(after.rnt, 4);
+  const after = logic.applyChoice(state, 2); // «Перейти в управление», action + fallback rntDelta
+  assert.equal(after.rnt, 5);
   assert.equal(logic.rntBand(after), 'overload');
   assert.equal(after.barrierHit, true);
 });
@@ -1997,4 +2035,170 @@ test('getConclusion: по достижимым терминальным сост
     checked += 1;
   });
   assert.ok(checked > 0, 'должны быть проверены терминальные состояния');
+});
+
+/* ---------- Версия 2.1.0: rntCost, avoidance, вывод ---------- */
+
+test('2.1.0: rntCost: 1 задан ровно у 11 вариантов из списка', () => {
+  const expected = [
+    ['team-sabotage', 2],
+    ['unknown-project', 2],
+    ['new-leadership', 3],
+    ['infonoise-fatigue', 3],
+    ['stay-or-leave', 1],
+    ['stay-or-leave', 3],
+    ['project-failure', 2],
+    ['project-failure', 3],
+    ['horizon-2-3-years', 2],
+    ['horizon-2-3-years', 3],
+    ['horizon-2-3-years', 4]
+  ];
+  const actual = [];
+  logic.ROUNDS.forEach((round) => {
+    round.options.forEach((option, optionIndex) => {
+      if (option.rntCost !== undefined) {
+        actual.push([round.id, optionIndex, option.rntCost]);
+      }
+    });
+  });
+  assert.equal(actual.length, 11, 'rntCost должен быть ровно у 11 вариантов');
+  actual.forEach(([, , cost]) => {
+    assert.equal(cost, 1, 'в 2.1.0 rntCost равен 1');
+  });
+  assert.deepEqual(
+    actual.map(([roundId, optionIndex]) => [roundId, optionIndex]),
+    expected
+  );
+});
+
+test('2.1.0: applyChoice прибавляет rntCost всегда, включая деградацию', () => {
+  const r4 = 'team-sabotage';
+  const r4Index = roundIndexOf(r4);
+  const met = logic.applyChoice(
+    makeState({ round: r4Index, res: 6, rnt: 0 }),
+    2
+  );
+  assert.equal(met.rnt, 1, 'action 0 + rntCost 1');
+  const degraded = logic.applyChoice(
+    makeState({ round: r4Index, res: 5, rnt: 0 }),
+    2
+  );
+  assert.equal(degraded.rnt, 2, 'action 0 + fallback rntDelta 1 + rntCost 1');
+  assert.equal(degraded.res, 5, 'fallback.fall res 0');
+  assert.equal(degraded.exp, 6, 'fallback.exp +1');
+
+  const r7 = 'infonoise-fatigue';
+  const metR7 = logic.applyChoice(
+    makeState({
+      round: roundIndexOf(r7),
+      flag: undefined,
+      flags: ['ai_tools'],
+      rnt: 2,
+      adap: 7
+    }),
+    3
+  );
+  assert.equal(metR7.rnt, 3, 'action 0 + rntCost 1 при выполненном условии');
+  const degradedR7 = logic.applyChoice(
+    makeState({
+      round: roundIndexOf(r7),
+      flags: ['ai_tools'],
+      rnt: 2,
+      adap: 6
+    }),
+    3
+  );
+  assert.equal(degradedR7.rnt, 4, 'action 0 + rntDelta 1 + rntCost 1 при деградации');
+
+  const noCost = logic.applyChoice(
+    makeState({ round: roundIndexOf('new-demands'), exp: 6, rnt: 2 }),
+    1
+  );
+  assert.equal(noCost.rnt, 2, 'вариант без rntCost не меняет rnt сверх реакции');
+});
+
+test('2.1.0: некорректный rntCost (дробный, отрицательный, строка, boolean) бросает Error и не меняет состояние', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const data = require('../js/data.js');
+  const logicSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'logic.js'), 'utf8');
+
+  const badValues = [0.5, -1, '1', true, false, null, NaN, '', Infinity];
+  badValues.forEach((bad) => {
+    const customData = JSON.parse(JSON.stringify(data));
+    customData.ROUNDS[0].options[0].rntCost = bad;
+    const context = { GameData: customData };
+    vm.runInNewContext(logicSource, context, { filename: 'logic.js' });
+    const customLogic = context.GameLogic;
+    assert.ok(customLogic, 'logic.js не загрузился в vm-контекст');
+    const state = customLogic.createGame('copywriter');
+    const snapshot = JSON.stringify(state);
+    assert.throws(
+      () => customLogic.applyChoice(state, 0),
+      (error) => error && error.name === 'Error' && /Неверная цена напряжения rntCost/.test(error.message),
+      `rntCost=${String(bad)} должен дать Error`
+    );
+    assert.equal(JSON.stringify(state), snapshot, `rntCost=${String(bad)}: состояние не мутирует`);
+  });
+});
+
+test('2.1.0: сумма effect у всех 9 avoidance равна +1; R1 и R2 не изменились', () => {
+  const avoidances = [];
+  logic.ROUNDS.forEach((round) => {
+    round.options.forEach((option, optionIndex) => {
+      if (option.reaction === 'avoidance') {
+        avoidances.push({ roundId: round.id, optionIndex, option });
+      }
+    });
+  });
+  assert.equal(avoidances.length, 9, 'должно быть 9 avoidance-вариантов');
+  avoidances.forEach(({ roundId, optionIndex, option }) => {
+    const sum = logic.KEYS.reduce((acc, key) => acc + option.effect[key], 0);
+    assert.equal(sum, 1, `${roundId}[${optionIndex}]: сумма effect должна быть +1`);
+    assert.equal(logic.REACTIONS.avoidance.rnt, 2, 'rnt avoidance остался +2');
+  });
+
+  const r1Avoid = optionOf('ai-arrived', 0);
+  assert.deepEqual(r1Avoid.effect, { exp: 2, adap: -1, res: 0 });
+  const r2Avoid = optionOf('budget-cut', 3);
+  assert.deepEqual(r2Avoid.effect, { exp: 2, adap: -1, res: 0 });
+
+  const expected = {
+    'team-sabotage:0': { exp: 2, adap: -1, res: 0 },
+    'unknown-project:0': { exp: 1, adap: -1, res: 1 },
+    'new-leadership:0': { exp: 0, adap: -1, res: 2 },
+    'infonoise-fatigue:0': { exp: 2, adap: 1, res: -2 },
+    'stay-or-leave:0': { exp: 1, adap: -1, res: 1 },
+    'project-failure:0': { exp: 0, adap: -1, res: 2 },
+    'horizon-2-3-years:0': { exp: 2, adap: -1, res: 0 }
+  };
+  Object.entries(expected).forEach(([key, effect]) => {
+    const [roundId, index] = key.split(':');
+    assert.deepEqual(optionOf(roundId, Number(index)).effect, effect, key);
+  });
+});
+
+test('2.1.0: RNT_CONCLUSIONS.overload упоминает избегание и смелые ходы; getConclusion и независимость от DOM не сломаны', () => {
+  const overload = logic.RNT_CONCLUSIONS.overload;
+  assert.ok(/избегание/i.test(overload), 'overload должен упоминать избегание');
+  assert.ok(/смелые ходы/i.test(overload), 'overload должен упоминать смелые ходы');
+
+  const outcome = logic.getConclusion(makeState({
+    exp: 4,
+    adap: 4,
+    res: 4,
+    rnt: 6,
+    barrierHit: true
+  }));
+  assert.equal(outcome.cognitive.band, 'overload');
+  assert.equal(outcome.cognitive.text, overload);
+  assert.equal(/RNT/i.test(outcome.cognitive.text), false, 'в выводе нет термина RNT');
+  assert.equal(/\brnt\b/i.test(outcome.cognitive.text), false, 'в выводе нет числа rnt');
+
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'logic.js'), 'utf8');
+  assert.equal(/\bdocument\b/.test(source), false, 'logic.js не обращается к document');
+  assert.equal(/innerHTML/.test(source), false, 'logic.js не использует innerHTML');
 });

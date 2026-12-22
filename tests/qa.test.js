@@ -621,11 +621,11 @@ test('QA 1.3.0: requires/fallback, ссылки на FLAGS и раунды 4/4/5
     assert.ok(Number.isInteger(option.fallback.rntDelta), `${where}: fallback.rntDelta не целое`);
   });
 
-  assert.equal(barrierCount, 5, 'барьерных вариантов должно быть 5');
-  assert.equal(requiresFlagCount, 4, 'замков по флагу должно быть 4');
-  assert.equal(requiresCount, 12, 'мягких условий с fallback должно быть 12');
+  assert.equal(barrierCount, 5, 'барьерных вариантов должно быть 5 (2.1.0)');
+  assert.equal(requiresFlagCount, 3, 'замков по флагу должно быть 3 (2.1.0: R3 v5, R5 v4, R10 v5)');
+  assert.equal(requiresCount, 14, 'мягких условий с fallback должно быть 14 (2.1.0)');
   assert.equal(setFlagCount, 4, 'флаги должны ставиться в 4 вариантах');
-  assert.equal(fallbackCount, 12, 'fallback должен быть у всех 12 мягких условий');
+  assert.equal(fallbackCount, 14, 'fallback должен быть у всех 14 мягких условий (2.1.0)');
 
   const barrierPlaces = entries
     .filter(({ option }) => option.barrier === true)
@@ -642,8 +642,8 @@ test('QA 1.3.0: requires/fallback, ссылки на FLAGS и раунды 4/4/5
     .sort();
   assert.deepEqual(
     flagLockPlaces,
-    ['r10o4', 'r3o4', 'r5o3', 'r9o3'],
-    'замки по флагу 2.0'
+    ['r10o4', 'r3o4', 'r5o3'],
+    'замки по флагу 2.1.0: R3 v5, R5 v4, R10 v5'
   );
   const setFlagMap = {};
   entries.forEach(({ roundIndex, optionIndex, option }) => {
@@ -663,8 +663,50 @@ test('QA 1.3.0: requires/fallback, ссылки на FLAGS и раунды 4/4/5
   );
 
   assert.ok(logic.ROUNDS[2].options[4].requiresFlag, 'пятый вариант раунда 3 без requiresFlag');
-  assert.equal(logic.ROUNDS[9].options[4].barrier, true, 'R10 v4 должен иметь barrier');
-  assert.equal(logic.ROUNDS[9].options[4].requiresFlag, 'market_leap', 'R10 v4 должен требовать market_leap');
+  assert.equal(logic.ROUNDS[9].options[4].barrier, true, 'R10 v5 (options[4]) должен иметь barrier');
+  assert.equal(logic.ROUNDS[9].options[4].requiresFlag, 'market_leap', 'R10 v5 (options[4]) должен требовать market_leap');
+
+  // Версия 2.1.0: R3 v3 — мягкое adap >= 6, R7 v4 — составное, R9 v4 больше не замок.
+  assert.equal(logic.ROUNDS[2].options[2].requiresFlag, undefined, 'R3 v3 (options[2]) не должен быть замком');
+  assert.deepEqual(
+    logic.ROUNDS[2].options[2].requires,
+    { adap: 6 },
+    'R3 v3 (options[2]): мягкое условие adap >= 6'
+  );
+  assert.deepEqual(
+    logic.ROUNDS[2].options[2].fallback,
+    { effect: { exp: -1, adap: 0, res: 1 }, rntDelta: 1 },
+    'R3 v3 (options[2]): fallback −1/0/+1 и rnt +1'
+  );
+  assert.deepEqual(
+    logic.ROUNDS[2].options[2].effect,
+    { exp: -1, adap: 0, res: 2 },
+    'R3 v3 (options[2]): полный эффект остался −1/0/+2'
+  );
+  assert.deepEqual(
+    logic.ROUNDS[6].options[3].requires,
+    { flag: 'ai_tools', maxRnt: 3, adap: 7 },
+    'R7 v4 (options[3]): ai_tools, maxRnt <= 3 и adap >= 7'
+  );
+  assert.equal(logic.ROUNDS[6].options[3].rntCost, 1, 'R7 v4 (options[3]): rntCost 1');
+  assert.equal(logic.ROUNDS[8].options[3].requiresFlag, undefined, 'R9 v4 (options[3]) больше не замок');
+  assert.deepEqual(
+    logic.ROUNDS[8].options[3].requires,
+    { adap: 7 },
+    'R9 v4 (options[3]): мягкое условие adap >= 7'
+  );
+  assert.equal(logic.ROUNDS[8].options[3].barrier, undefined, 'R9 v4 (options[3]) не барьер');
+  assert.equal(logic.ROUNDS[8].options[3].rntCost, 1, 'R9 v4 (options[3]): rntCost 1');
+  assert.deepEqual(
+    logic.ROUNDS[8].options[3].fallback,
+    { effect: { exp: 1, adap: 0, res: 0 }, rntDelta: 1 },
+    'R9 v4 (options[3]): fallback +1/0/0 и rnt +1'
+  );
+  assert.deepEqual(
+    logic.ROUNDS[8].options[3].effect,
+    { exp: 1, adap: 1, res: 0 },
+    'R9 v4 (options[3]): полный эффект остался +1/+1/0'
+  );
   logic.ROUNDS[0].options.forEach((option, index) => {
     assert.equal(option.barrier, undefined, `раунд 1, вариант ${index}: barrier в раунде 1`);
     assert.equal(option.requiresFlag, undefined, `раунд 1, вариант ${index}: requiresFlag в раунде 1`);
@@ -1376,9 +1418,14 @@ test('QA 1.4.0: экран старта показывает состояние 
   assert.ok(/id="intro-tension-level">Спокойствие</.test(intro), 'стартовая подпись не «Спокойствие»');
   assert.ok(/class="[^"]*intro-note[^"]*"/.test(intro), 'нет пояснения intro-note');
   assert.ok(
-    intro.includes('Избегание копит напряжение, переосмысление ситуации его снижает.') &&
+    intro.includes('Избегание и самые смелые ходы копят напряжение, переосмысление ситуации его снижает.') &&
       intro.includes('При «Перегрузе» один из проактивных ходов становится недоступен.'),
-    'пояснение на интро не совпадает с согласованным текстом'
+    'пояснение на интро не совпадает с согласованным текстом 2.1.0'
+  );
+  assert.equal(
+    intro.includes('Избегание копит напряжение'),
+    false,
+    'старая фраза интро 2.0 вернулась'
   );
   const visibleIntro = visibleHtmlText(intro);
   assert.equal(/RNT/i.test(visibleIntro), false, 'в интро есть термин RNT');
@@ -1640,19 +1687,37 @@ test('QA 2.0: тексты требований всех мягких услов
     assert.equal(/RNT/i.test(info.requirement), false, `${where}: RNT в требовании`);
     assert.equal(/undefined|NaN/.test(info.requirement), false, `${where}: мусор в требовании`);
   });
-  assert.equal(count, 12, 'мягких условий должно быть 12');
+  assert.equal(count, 14, 'мягких условий должно быть 14 (2.1.0)');
 
   const r3v3State = { ...logic.createGame('copywriter'), round: 2 };
-  const r3v3Req = logic.getCheckInfo(logic.ROUNDS[2].options[3], r3v3State).requirement;
-  assert.ok(r3v3Req.includes('состояние «Спокойствие»'), `R3 v4: нет текста полосы Спокойствие: ${r3v3Req}`);
+  const r3v3Req = logic.getCheckInfo(logic.ROUNDS[2].options[2], r3v3State).requirement;
+  assert.equal(r3v3Req, 'Нужно: Адаптивность 6+', 'R3 v3 (options[2]): текст условия 2.1.0');
+
+  const r3v4State = { ...logic.createGame('copywriter'), round: 2 };
+  const r3v4Req = logic.getCheckInfo(logic.ROUNDS[2].options[3], r3v4State).requirement;
+  assert.equal(
+    r3v4Req,
+    'Нужно: состояние «Спокойствие» и освоить AI-инструменты в раунде 1',
+    'R3 v4 (options[3]): текст условия'
+  );
+  assert.ok(r3v4Req.includes('состояние «Спокойствие»'), `R3 v4: нет текста полосы Спокойствие: ${r3v4Req}`);
   assert.ok(
-    r3v3Req.includes(logic.FLAGS.ai_tools.requirementText),
-    `R3 v4: нет текста флага ai_tools: ${r3v3Req}`
+    r3v4Req.includes(logic.FLAGS.ai_tools.requirementText),
+    `R3 v4: нет текста флага ai_tools: ${r3v4Req}`
   );
 
   const r7v4State = { ...logic.createGame('copywriter'), round: 6 };
   const r7v4Req = logic.getCheckInfo(logic.ROUNDS[6].options[3], r7v4State).requirement;
+  assert.equal(
+    r7v4Req,
+    'Нужно: Адаптивность 7+ и отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
+    'R7 v4 (options[3]): текст условия 2.1.0'
+  );
   assert.ok(r7v4Req.includes('отсутствие «Перегруза»'), `R7 v4: нет текста полосы maxRnt 3: ${r7v4Req}`);
+
+  const r9v4State = { ...logic.createGame('copywriter'), round: 8 };
+  const r9v4Req = logic.getCheckInfo(logic.ROUNDS[8].options[3], r9v4State).requirement;
+  assert.equal(r9v4Req, 'Нужно: Адаптивность 7+', 'R9 v4 (options[3]): текст условия 2.1.0');
 });
 
 test('QA 2.0: UI и разметка показывают 10 раундов и шкалу 0…15', () => {
@@ -2139,5 +2204,400 @@ test('QA 2.0.1 (AC-50): комментарий diffStates про 15, совет 
       assert.equal(outcome.text.includes('до 10–11'), false, `${where}: совет для базовой полосы в средней/высокой`);
       assert.equal(outcome.text.includes('до 7–8'), false, `${where}: остался совет «до 7–8»`);
     });
+  });
+});
+
+/* ---------- Версия 2.1.0: AC-51…AC-56 (rntCost, avoidance, adap, путь) ---------- */
+
+const R210_RNT_COST_PLACES = [
+  { round: 4, index: 2, title: 'Продавить регламент' },
+  { round: 5, index: 2, title: 'Затащить в одиночку' },
+  { round: 6, index: 3, title: 'Питч за 2 недели' },
+  { round: 7, index: 3, title: 'Автоматизировать рутину' },
+  { round: 8, index: 1, title: 'Просить больше денег в своей компании' },
+  { round: 8, index: 3, title: 'Уйти в другую компанию' },
+  { round: 9, index: 2, title: 'Решить проблему вручную' },
+  { round: 9, index: 3, title: 'Перенастроить ИИ-инструменты' },
+  { round: 10, index: 2, title: 'Выйти в лиды' },
+  { round: 10, index: 3, title: 'Внутренний консультант-эксперт' },
+  { round: 10, index: 4, title: 'Запустить свой продукт' }
+];
+
+test('QA 2.1.0 (AC-51): rntCost: 1 ровно у 11 action-вариантов Актов 2–3, у остальных отсутствует или 0', () => {
+  const expected = R210_RNT_COST_PLACES.map(({ round, index, title }) => {
+    const option = logic.ROUNDS[round - 1].options[index];
+    assert.ok(option, `R${round} v${index + 1}: вариант не найден`);
+    assert.equal(option.text, title, `R${round} v${index + 1}: текст варианта`);
+    return `r${round}o${index}`;
+  });
+
+  const entries = allOptionEntries();
+  assert.equal(entries.length, 42, 'всего вариантов 42');
+  const actual = [];
+  entries.forEach(({ roundIndex, optionIndex, option }) => {
+    const where = `раунд ${roundIndex + 1}, вариант ${optionIndex + 1}`;
+    if (option.rntCost === undefined) {
+      return;
+    }
+    actual.push(`r${roundIndex + 1}o${optionIndex}`);
+    assert.equal(option.rntCost, 1, `${where}: rntCost должен быть 1 (2.1.0)`);
+    assert.equal(option.reaction, 'action', `${where}: rntCost только у action`);
+    assert.ok(roundIndex >= 3, `${where}: rntCost только в Актах 2–3 (R4–R10)`);
+  });
+  assert.equal(actual.length, 11, 'rntCost: 1 должно быть ровно у 11 вариантов');
+  assert.deepEqual(
+    actual.slice().sort(),
+    expected.slice().sort(),
+    'состав 11 вариантов с rntCost: 1 (1-based номера из спеки)'
+  );
+  entries.forEach(({ roundIndex, optionIndex, option }) => {
+    const cost = option.rntCost === undefined ? 0 : option.rntCost;
+    assert.ok(
+      cost === 0 || cost === 1,
+      `раунд ${roundIndex + 1}, вариант ${optionIndex + 1}: rntCost ${String(option.rntCost)} вне 0/1`
+    );
+  });
+
+  const place = R210_RNT_COST_PLACES[0];
+  assert.throws(
+    () => { logic.ROUNDS[place.round - 1].options[place.index].rntCost = 0; },
+    TypeError,
+    'rntCost у данных мутируется (нет заморозки)'
+  );
+});
+
+test('QA 2.1.0 (AC-52): 9 avoidance с суммой +1, R1 v1 и R2 v4 не изменились, REACTIONS прежние', () => {
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(logic.REACTIONS)),
+    { avoidance: { rnt: 2 }, reappraisal: { rnt: -2 }, action: { rnt: 0 } },
+    'дельты REACTIONS 2.1.0 не менялись'
+  );
+
+  const expectedEffects = {
+    'R1 v1': { exp: 2, adap: -1, res: 0 },
+    'R2 v4': { exp: 2, adap: -1, res: 0 },
+    'R4 v1': { exp: 2, adap: -1, res: 0 },
+    'R5 v1': { exp: 1, adap: -1, res: 1 },
+    'R6 v1': { exp: 0, adap: -1, res: 2 },
+    'R7 v1': { exp: 2, adap: 1, res: -2 },
+    'R8 v1': { exp: 1, adap: -1, res: 1 },
+    'R9 v1': { exp: 0, adap: -1, res: 2 },
+    'R10 v1': { exp: 2, adap: -1, res: 0 }
+  };
+
+  const avoidance = allOptionEntries()
+    .filter(({ option }) => option.reaction === 'avoidance')
+    .map(({ roundIndex, optionIndex, option }) => ({
+      id: `R${roundIndex + 1} v${optionIndex + 1}`,
+      option
+    }));
+  assert.equal(avoidance.length, 9, 'в игре должно быть 9 avoidance (по одному в R1–R10, кроме R3)');
+  assert.deepEqual(
+    avoidance.map((item) => item.id),
+    Object.keys(expectedEffects),
+    'состав avoidance'
+  );
+  avoidance.forEach(({ id, option }) => {
+    assert.deepEqual(option.effect, expectedEffects[id], `${id}: эффект avoidance 2.1.0`);
+    const sum = option.effect.exp + option.effect.adap + option.effect.res;
+    assert.equal(sum, 1, `${id}: сумма эффектов avoidance должна быть +1`);
+    assert.equal(option.rntCost, undefined, `${id}: у avoidance нет rntCost`);
+  });
+
+  assert.deepEqual(logic.ROUNDS[0].options[0].effect, { exp: 2, adap: -1, res: 0 }, 'R1 v1 не изменился');
+  assert.deepEqual(logic.ROUNDS[1].options[3].effect, { exp: 2, adap: -1, res: 0 }, 'R2 v4 не изменился');
+
+  const before = { ...logic.createGame('ux-researcher'), round: 3 };
+  const afterAvoid = logic.applyChoice(before, 0);
+  assert.equal(afterAvoid.rnt, 2, 'R4 v1 avoidance: rnt +2 без rntCost');
+  assert.deepEqual(
+    { exp: afterAvoid.exp, adap: afterAvoid.adap, res: afterAvoid.res },
+    { exp: 5, adap: 5, res: 2 },
+    'R4 v1 avoidance: эффект +2/−1/0 от 3/6/2'
+  );
+});
+
+test('QA 2.1.0 (AC-53): 14 мягких условий, 17 составляющих (exp 5, adap 4, res 3, flag 3, maxRnt 2), 3 замка, 5 барьеров', () => {
+  const fieldPlaces = { exp: [], adap: [], res: [], flag: [], maxRnt: [] };
+  let soft = 0;
+  let components = 0;
+  allOptionEntries().forEach(({ roundIndex, optionIndex, option }) => {
+    if (option.requires === undefined) {
+      return;
+    }
+    soft += 1;
+    Object.keys(option.requires).forEach((field) => {
+      assert.ok(
+        Object.prototype.hasOwnProperty.call(fieldPlaces, field),
+        `R${roundIndex + 1} v${optionIndex + 1}: лишнее поле requires.${field}`
+      );
+      fieldPlaces[field].push(`R${roundIndex + 1} v${optionIndex + 1}`);
+      components += 1;
+    });
+  });
+  assert.equal(soft, 14, 'мягких условий должно быть 14');
+  assert.equal(components, 17, 'составляющих requires должно быть 17 (5+4+3+3+2)');
+  assert.deepEqual(fieldPlaces.exp, ['R2 v2', 'R3 v2', 'R6 v3', 'R8 v2', 'R10 v4'], 'проверки exp');
+  assert.deepEqual(fieldPlaces.adap, ['R3 v3', 'R5 v3', 'R7 v4', 'R9 v4'], 'проверки adap');
+  assert.deepEqual(fieldPlaces.res, ['R4 v3', 'R7 v3', 'R10 v3'], 'проверки res');
+  assert.deepEqual(fieldPlaces.flag, ['R3 v4', 'R7 v4', 'R8 v3'], 'проверки flag');
+  assert.deepEqual(fieldPlaces.maxRnt, ['R3 v4', 'R7 v4'], 'проверки maxRnt');
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(fieldPlaces).map(([field, places]) => [field, places.length])),
+    { exp: 5, adap: 4, res: 3, flag: 3, maxRnt: 2 },
+    'составляющие по полям'
+  );
+
+  const locks = allOptionEntries()
+    .filter(({ option }) => option.requiresFlag !== undefined)
+    .map(({ roundIndex, optionIndex }) => `R${roundIndex + 1} v${optionIndex + 1}`);
+  assert.deepEqual(locks, ['R3 v5', 'R5 v4', 'R10 v5'], '3 замка по флагу (2.1.0)');
+
+  const barriers = allOptionEntries()
+    .filter(({ option }) => option.barrier === true)
+    .map(({ roundIndex, optionIndex }) => `R${roundIndex + 1} v${optionIndex + 1}`);
+  assert.deepEqual(barriers, ['R3 v1', 'R6 v4', 'R8 v4', 'R10 v3', 'R10 v5'], '5 барьеров (2.1.0)');
+
+  const flagUsage = allOptionEntries()
+    .filter(({ option }) =>
+      option.requiresFlag === 'ai_tools' ||
+      (option.requires !== undefined && option.requires.flag === 'ai_tools'))
+    .map(({ roundIndex, optionIndex }) => `R${roundIndex + 1} v${optionIndex + 1}`);
+  assert.deepEqual(flagUsage, ['R3 v4', 'R3 v5', 'R7 v4'], 'ai_tools требуется в 3 вариантах');
+  const aiToolsSetter = allOptionEntries()
+    .filter(({ option }) => option.setsFlag === 'ai_tools')
+    .map(({ roundIndex, optionIndex }) => `R${roundIndex + 1} v${optionIndex + 1}`);
+  assert.deepEqual(aiToolsSetter, ['R1 v2'], 'ai_tools ставится в R1 v2');
+
+  assert.equal(logic.ROUNDS[8].options[3].requiresFlag, undefined, 'R9 v4 не замок');
+  assert.deepEqual(logic.ROUNDS[8].options[3].requires, { adap: 7 }, 'R9 v4 — мягкое adap >= 7');
+});
+
+test('QA 2.1.0 (AC-51): applyChoice — rntCost при выполнении и деградации, кламп 10, без мутации входа', () => {
+  const base = logic.createGame('copywriter');
+
+  const r4v3 = logic.ROUNDS[3].options[2];
+  assert.equal(r4v3.text, 'Продавить регламент');
+
+  const degradedState = { ...base, round: 3 };
+  const degradedInfo = logic.getCheckInfo(r4v3, degradedState);
+  assert.equal(degradedInfo.locked, false, 'R4 v3 доступен при деградации');
+  assert.equal(degradedInfo.degraded, true, 'R4 v3 при res < 6 деградирует');
+  const afterDegraded = logic.applyChoice(degradedState, 2);
+  assert.equal(afterDegraded.rnt, 2, 'R4 v3 деградация: action 0 + rntCost 1 + fallback 1 = +2');
+  assert.deepEqual(
+    { exp: afterDegraded.exp, adap: afterDegraded.adap, res: afterDegraded.res },
+    { exp: 7, adap: 2, res: 2 },
+    'R4 v3 деградация: ослабленный эффект 6/3/2 + 1/−1/0'
+  );
+
+  const metState = { ...base, round: 3, res: 6 };
+  const metInfo = logic.getCheckInfo(r4v3, metState);
+  assert.equal(metInfo.locked, false, 'R4 v3 доступен при выполнении');
+  assert.equal(metInfo.degraded, false, 'R4 v3 при res >= 6 выполнен');
+  const afterMet = logic.applyChoice(metState, 2);
+  assert.equal(afterMet.rnt, 1, 'R4 v3 выполнение: action 0 + rntCost 1 = +1');
+  assert.deepEqual(
+    { exp: afterMet.exp, adap: afterMet.adap, res: afterMet.res },
+    { exp: 7, adap: 2, res: 7 },
+    'R4 v3 выполнение: полный эффект 6/3/6 + 1/−1/+1'
+  );
+
+  const r6v4 = logic.ROUNDS[5].options[3];
+  assert.equal(r6v4.text, 'Питч за 2 недели');
+  assert.equal(r6v4.barrier, true, 'R6 v4 — барьер');
+  const r6State = { ...base, round: 5 };
+  assert.equal(logic.getCheckInfo(r6v4, r6State).locked, false, 'при rnt 0 барьер R6 v4 открыт');
+  const afterR6 = logic.applyChoice(r6State, 3);
+  assert.equal(afterR6.rnt, 1, 'R6 v4: action 0 + rntCost 1 (без fallback)');
+  assert.deepEqual(
+    { exp: afterR6.exp, adap: afterR6.adap, res: afterR6.res },
+    { exp: 7, adap: 4, res: 2 },
+    'R6 v4: эффект 6/3/2 + 1/+1/0'
+  );
+
+  const snapshot = JSON.stringify(degradedState);
+  assert.deepEqual(
+    logic.applyChoice(degradedState, 2),
+    afterDegraded,
+    'повторный applyChoice даёт то же состояние'
+  );
+  assert.equal(JSON.stringify(degradedState), snapshot, 'входное состояние не мутировано');
+
+  const r9v3 = logic.ROUNDS[8].options[2];
+  assert.equal(r9v3.text, 'Решить проблему вручную');
+  const highState = { ...base, round: 8, rnt: logic.MAX_RNT };
+  const afterClamp = logic.applyChoice(highState, 2);
+  assert.equal(afterClamp.rnt, logic.MAX_RNT, 'rnt с rntCost клампится на 10');
+});
+
+test('QA 2.1.0 (AC-51, AC-53): R9 v4 доступен без ai_tools; adap >= 7 — полный эффект, иначе fallback и rnt +2', () => {
+  const option = logic.ROUNDS[8].options[3];
+  assert.equal(option.text, 'Перенастроить ИИ-инструменты');
+  assert.equal(option.reaction, 'action');
+  assert.equal(option.rntCost, 1);
+  assert.equal(option.requiresFlag, undefined, 'R9 v4 больше не замок по ai_tools');
+  assert.equal(option.barrier, undefined, 'R9 v4 не барьер');
+  const base = logic.createGame('copywriter');
+
+  const lowState = { ...base, round: 8, adap: 6, flags: [] };
+  const lowInfo = logic.getCheckInfo(option, lowState);
+  assert.equal(lowInfo.locked, false, 'R9 v4 без ai_tools не заблокирован (adap 6)');
+  assert.equal(lowInfo.degraded, true, 'R9 v4 при adap 6 деградирует');
+  assert.equal(lowInfo.requirement, 'Нужно: Адаптивность 7+');
+  assert.equal(logic.getAvailableOptions(lowState)[3].locked, false, 'R9 v4 есть среди доступных');
+  const afterLow = logic.applyChoice(lowState, 3);
+  assert.equal(afterLow.rnt, 2, 'R9 v4 деградация: fallback 1 + rntCost 1 = +2');
+  assert.deepEqual(
+    { exp: afterLow.exp, adap: afterLow.adap, res: afterLow.res },
+    { exp: base.exp + 1, adap: 6, res: base.res },
+    'R9 v4 fallback: +1/0/0'
+  );
+
+  const highState = { ...base, round: 8, adap: 7, flags: [] };
+  const highInfo = logic.getCheckInfo(option, highState);
+  assert.equal(highInfo.locked, false, 'R9 v4 без ai_tools не заблокирован (adap 7)');
+  assert.equal(highInfo.degraded, false, 'R9 v4 при adap 7 выполнен');
+  const afterHigh = logic.applyChoice(highState, 3);
+  assert.equal(afterHigh.rnt, 1, 'R9 v4 выполнение: action 0 + rntCost 1 = +1');
+  assert.deepEqual(
+    { exp: afterHigh.exp, adap: afterHigh.adap, res: afterHigh.res },
+    { exp: base.exp + 1, adap: 8, res: base.res },
+    'R9 v4 полный эффект: +1/+1/0'
+  );
+
+  const flagged = { ...base, round: 8, adap: 3, flags: ['ai_tools'] };
+  assert.equal(
+    logic.getCheckInfo(option, flagged).degraded,
+    true,
+    'флаг ai_tools не заменяет adap >= 7'
+  );
+});
+
+function r210PlayPath(roleId, moves) {
+  let state = logic.createGame(roleId);
+  const trail = [];
+  moves.forEach((optionIndex, step) => {
+    const status = logic.getAvailableOptions(state)[optionIndex];
+    assert.ok(status, `шаг ${step + 1}: нет варианта ${optionIndex}`);
+    assert.equal(
+      status.locked,
+      false,
+      `шаг ${step + 1} (R${state.round + 1}, вариант ${optionIndex + 1}): вариант заблокирован`
+    );
+    trail.push(logic.getCheckInfo(logic.ROUNDS[state.round].options[optionIndex], state));
+    state = logic.applyChoice(state, optionIndex);
+  });
+  return { state, trail };
+}
+
+test('QA 2.1.0 (AC-56): 4 дорогих хода без переосмысления закрывают барьер R8, переосмысление его открывает', () => {
+  const roleId = 'ux-researcher';
+  const prefix = [1, 2, 2, 2, 2, 3]; // R1 v2, R2 v3, R3 v3, R4 v3, R5 v3, R6 v4
+  const pathA = prefix.concat([3, 0, 1, 1]); // R7 v4, R8 v1, R9 v2, R10 v2
+  const resultA = r210PlayPath(roleId, pathA);
+
+  [3, 4, 5, 6].forEach((step) => {
+    const option = logic.ROUNDS[step].options[pathA[step]];
+    assert.equal(option.rntCost, 1, `шаг ${step + 1} (R${step + 1}): rntCost 1`);
+    assert.equal(
+      resultA.trail[step].degraded,
+      false,
+      `шаг ${step + 1} (R${step + 1}): дорогой ход не должен деградировать`
+    );
+  });
+
+  let state = logic.createGame(roleId);
+  prefix.concat([3]).forEach((optionIndex) => {
+    state = logic.applyChoice(state, optionIndex);
+  });
+  assert.equal(state.round, 7, 'после R7 должны быть на входе в R8');
+  assert.equal(state.rnt, 4, 'после 4 дорогих ходов напряжение 4');
+  assert.deepEqual(state.flags, ['ai_tools'], 'флаг ai_tools получен в R1 v2');
+  const r8v4 = logic.ROUNDS[7].options[3];
+  assert.equal(r8v4.text, 'Уйти в другую компанию');
+  assert.equal(r8v4.barrier, true, 'R8 v4 — барьерный вариант');
+  const r8Avail = logic.getAvailableOptions(state);
+  assert.equal(r8Avail[3].locked, true, 'барьер R8 v4 закрыт при rnt 4');
+  assert.equal(r8Avail[3].lockReason, logic.CONDITION_TEXTS.barrierLock, 'причина — высокое напряжение');
+  assert.equal(r8Avail[0].locked, false, 'R8 v1 остаётся доступным');
+  assert.throws(
+    () => logic.applyChoice(state, 3),
+    /Вариант заблокирован/,
+    'применить закрытый барьер R8 v4 нельзя'
+  );
+
+  assert.equal(resultA.state.finished, true, 'путь A завершён за 10 раундов');
+  assert.equal(resultA.state.barrierHit, true, 'barrierHit на итогах пути A');
+  assert.equal(resultA.state.rnt, 2, 'путь A: после переосмыслений R9/R10 напряжение 2');
+  assert.deepEqual(
+    logic.getResults(resultA.state).map((item) => item.value),
+    [6, 11, 8],
+    'итоговые навыки пути A (ux-researcher)'
+  );
+  const cognitiveA = logic.getConclusion(resultA.state).cognitive;
+  assert.equal(cognitiveA.barrierHit, true, 'cognitive.barrierHit пути A');
+  assert.equal(cognitiveA.barrierNote, logic.RNT_CONCLUSIONS.barrierNote, 'barrierNote пути A');
+  assert.equal(cognitiveA.band, 'tension', 'полоса пути A');
+
+  const pathB = prefix.concat([1, 3, 1, 1]); // R7 v2 (переосмысление), R8 v4, R9 v2, R10 v2
+  const resultB = r210PlayPath(roleId, pathB);
+  let stateB = logic.createGame(roleId);
+  prefix.forEach((optionIndex) => {
+    stateB = logic.applyChoice(stateB, optionIndex);
+  });
+  assert.equal(stateB.rnt, 3, 'перед R7 напряжение 3');
+  const r7v2 = logic.ROUNDS[6].options[1];
+  assert.equal(r7v2.text, 'Выбрать 2 фокуса');
+  assert.equal(r7v2.reaction, 'reappraisal', 'R7 v2 — переосмысление');
+  stateB = logic.applyChoice(stateB, 1);
+  assert.equal(stateB.round, 7, 'после R7 v2 на входе в R8');
+  assert.equal(stateB.rnt, 1, 'переосмысление снижает напряжение 3 → 1');
+  const r8AvailB = logic.getAvailableOptions(stateB);
+  assert.equal(r8AvailB[3].locked, false, 'при rnt 1 барьер R8 v4 открыт');
+  assert.equal(r8AvailB[3].degraded, false, 'у R8 v4 нет мягкого условия');
+  assert.equal(resultB.state.finished, true, 'путь B завершён');
+  assert.ok(resultB.state.flags.includes('market_leap'), 'путь B получает флаг market_leap в R8 v4');
+  assert.equal(resultB.state.barrierHit, false, 'путь B без барьера');
+  assert.equal(resultB.state.rnt, 0, 'к финалу пути B напряжение 0');
+  assert.deepEqual(
+    logic.getResults(resultB.state).map((item) => item.value),
+    [4, 12, 9],
+    'итоговые навыки пути B (ux-researcher)'
+  );
+  const cognitiveB = logic.getConclusion(resultB.state).cognitive;
+  assert.equal(cognitiveB.barrierHit, false, 'cognitive.barrierHit пути B');
+  assert.equal(cognitiveB.barrierNote, null, 'barrierNote пути B отсутствует');
+  assert.equal(cognitiveB.band, 'calm', 'полоса пути B');
+});
+
+test('QA 2.1.0 (AC-54, S36): тексты об избегании и смелых ходах; старые формулировки не вернулись', () => {
+  const overload = logic.RNT_CONCLUSIONS.overload;
+  assert.match(overload, /избегание/i, 'overload должен упоминать избегание');
+  assert.match(overload, /смелые ходы/i, 'overload должен упоминать смелые ходы');
+  assert.equal(/RNT/i.test(overload), false, 'overload: термин RNT');
+  assert.equal(/\brnt\b/i.test(overload), false, 'overload: термин rnt');
+  assert.equal(/\d/.test(overload), false, 'overload: цифра в тексте');
+
+  const intro = sliceBetween(HTML, 'id="screen-intro"', 'id="screen-round"');
+  assert.ok(
+    intro.includes('Избегание и самые смелые ходы копят напряжение, переосмысление ситуации его снижает.'),
+    'интро 2.1.0 без фразы про избегание и смелые ходы'
+  );
+  assert.ok(
+    intro.includes('При «Перегрузе» один из проактивных ходов становится недоступен.'),
+    'интро без фразы про «Перегруз»'
+  );
+  assert.equal(
+    intro.includes('Избегание копит напряжение'),
+    false,
+    'старая фраза интро 2.0 вернулась'
+  );
+
+  ['до 7–8', '10 или 0'].forEach((legacy) => {
+    assert.equal(HTML.includes(legacy), false, `index.html содержит старое «${legacy}»`);
+    assert.equal(LOGIC.includes(legacy), false, `logic.js содержит старое «${legacy}»`);
+    assert.equal(DATA.includes(legacy), false, `data.js содержит старое «${legacy}»`);
+    assert.equal(UI.includes(legacy), false, `ui.js содержит старое «${legacy}»`);
   });
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Инварианты баланса B1–B12 из спецификации версии 2.0.
+ * Инварианты баланса B1–B12 из спецификации версии 2.1.
  * Перебор — DP/BFS по уникальным достижимым состояниям через
  * logic.visitReachableStates (docs/02-architecture.md §6.3), потоковая
  * агрегация за один проход на роль: терминалы не хранятся.
@@ -230,7 +230,10 @@ function outcomeOf(option, useFallback) {
     throw new Error(`неизвестная реакция: ${String(option.reaction)}`);
   }
   const effect = useFallback ? option.fallback.effect : option.effect;
-  const rnt = reaction.rnt + (useFallback ? option.fallback.rntDelta || 0 : 0);
+  const rnt =
+    reaction.rnt +
+    (option.rntCost || 0) +
+    (useFallback ? option.fallback.rntDelta || 0 : 0);
   return {
     option,
     effect,
@@ -456,7 +459,7 @@ test('B6: все достижимые состояния — целые стат
 
 /* ---------- B7, B10: доминирование ---------- */
 
-test('B7 (редакция 2.0): нет пар, где один вариант строго доминирует другой с учётом rnt, флагов и условий', () => {
+test('B7 (редакция 2.1.0): нет пар, где один вариант строго доминирует другой с учётом rnt, флагов и условий', () => {
   const violations = strictDominanceViolations();
   assert.deepEqual(violations, [], `B7: найдено доминирование:\n${violations.join('\n')}`);
 });

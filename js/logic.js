@@ -413,7 +413,11 @@
       rntDelta = option.fallback.rntDelta || 0;
     }
 
-    var nextRnt = clamp(normalizeRnt(state) + reactionRnt + rntDelta, MAX_RNT);
+    var optionRnt = option.rntCost === undefined ? 0 : option.rntCost;
+    if (!Number.isInteger(optionRnt) || optionRnt < 0) {
+      throw new Error('Неверная цена напряжения rntCost: ' + String(option.rntCost));
+    }
+    var nextRnt = clamp(normalizeRnt(state) + reactionRnt + rntDelta + optionRnt, MAX_RNT);
     var nextFlags = normalizeFlags(state);
     if (option.setsFlag !== undefined) {
       flagData(option.setsFlag);

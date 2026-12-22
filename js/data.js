@@ -195,7 +195,7 @@
   var RNT_CONCLUSIONS = {
     calm: 'К финалу вы сохранили спокойствие: напряжение не мешало выбирать и пробовать сложные шаги.',
     tension: 'К финалу накопилось напряжение: часть решений далась нелегко. В период перемен помогает переосмысление ситуации: оно снижает накал, а не просто терпеть нагрузку.',
-    overload: 'Вы закончили в «Перегрузе»: избегание копило напряжение, и к финалу его стало слишком много. В реальной карьере это главный тормоз: сначала накал снижают переосмыслением ситуации, а уже потом берут сложные вызовы.',
+    overload: 'Вы закончили в «Перегрузе»: избегание и самые смелые ходы копили напряжение, и к финалу его стало слишком много. В реальной карьере это главный тормоз: сначала накал снижают переосмыслением ситуации, а уже потом берут сложные вызовы.',
     barrierNote: 'В одном из раундов напряжение дошло до «Перегруза», и проактивный ход оказался закрыт. Высокое напряжение сужает пространство решений: в таком состоянии сложнее пойти на расширение роли.'
   };
 
@@ -296,7 +296,12 @@
           text: 'Перейти в управление',
           quote: 'Дайте руль',
           effect: { exp: -1, adap: 0, res: 2 },
-          reaction: 'action'
+          reaction: 'action',
+          requires: { adap: 6 },
+          fallback: {
+            effect: { exp: -1, adap: 0, res: 1 },
+            rntDelta: 1
+          }
         },
         {
           text: 'Стать экспертом по AI',
@@ -328,7 +333,7 @@
         {
           text: 'Не лезть, делать своё',
           quote: 'Новое делает тот, у кого старое — фигня',
-          effect: { exp: 2, adap: -1, res: -1 },
+          effect: { exp: 2, adap: -1, res: 0 },
           reaction: 'avoidance'
         },
         {
@@ -342,6 +347,7 @@
           quote: 'Дожмём новые правила — порядок важнее комфорта',
           effect: { exp: 1, adap: -1, res: 1 },
           reaction: 'action',
+          rntCost: 1,
           requires: { res: 6 },
           fallback: {
             effect: { exp: 1, adap: -1, res: 0 },
@@ -365,7 +371,7 @@
         {
           text: 'Отказаться от риска',
           quote: 'Пить шампанское вы не будете, но и подставляться тоже не хотите',
-          effect: { exp: 1, adap: -1, res: 0 },
+          effect: { exp: 1, adap: -1, res: 1 },
           reaction: 'avoidance'
         },
         {
@@ -379,6 +385,7 @@
           quote: 'Один в поле воин: контролировать меньше, но и ответственность ваша',
           effect: { exp: 2, adap: 0, res: -1 },
           reaction: 'action',
+          rntCost: 1,
           requires: { adap: 6 },
           fallback: {
             effect: { exp: 1, adap: 0, res: -1 },
@@ -402,7 +409,7 @@
         {
           text: 'Затаиться и переждать',
           quote: 'Притворяемся мёртвыми, на созвоны ходим реже и не светимся',
-          effect: { exp: 0, adap: -1, res: 1 },
+          effect: { exp: 0, adap: -1, res: 2 },
           reaction: 'avoidance'
         },
         {
@@ -428,6 +435,7 @@
           quote: 'Быстро представить график ценности: чем вы полезны и как повлияете на продукт',
           effect: { exp: 1, adap: 1, res: 0 },
           reaction: 'action',
+          rntCost: 1,
           barrier: true
         }
       ]
@@ -440,7 +448,7 @@
         {
           text: 'Работать по вечерам',
           quote: 'Придётся отложить в сторону катку, сериальчик и короткие ролики',
-          effect: { exp: 1, adap: 1, res: -2 },
+          effect: { exp: 2, adap: 1, res: -2 },
           reaction: 'avoidance'
         },
         {
@@ -465,7 +473,8 @@
           quote: 'Передать повторяющиеся задачи инструментам и освободить время для важного',
           effect: { exp: 0, adap: 2, res: 0 },
           reaction: 'action',
-          requires: { flag: 'ai_tools', maxRnt: 3 },
+          rntCost: 1,
+          requires: { flag: 'ai_tools', maxRnt: 3, adap: 7 },
           fallback: {
             effect: { exp: 0, adap: 1, res: -1 },
             rntDelta: 1
@@ -483,7 +492,7 @@
         {
           text: 'Отказаться сразу',
           quote: 'Не буду рисковать: рынок тяжёлый, ипотеку недавно взял, да и в отпуск семью надо везти летом',
-          effect: { exp: 1, adap: -1, res: 0 },
+          effect: { exp: 1, adap: -1, res: 1 },
           reaction: 'avoidance'
         },
         {
@@ -491,6 +500,7 @@
           quote: 'Контроффер с повышением — иначе унесу всю экспертизу конкурентам!',
           effect: { exp: 0, adap: -1, res: 3 },
           reaction: 'action',
+          rntCost: 1,
           requires: { exp: 8 },
           fallback: {
             effect: { exp: 0, adap: -1, res: 2 },
@@ -513,6 +523,7 @@
           quote: 'Коллеги грустят и желают удачи, а вы готовитесь выйти из всех чатиков',
           effect: { exp: -1, adap: 2, res: 1 },
           reaction: 'action',
+          rntCost: 1,
           barrier: true,
           setsFlag: 'market_leap'
         }
@@ -526,7 +537,7 @@
         {
           text: 'Тоже свалить всё на сроки и ИИ',
           quote: 'Мы работали в сжатые сроки, часть проблем — из-за новых инструментов',
-          effect: { exp: 0, adap: -1, res: 1 },
+          effect: { exp: 0, adap: -1, res: 2 },
           reaction: 'avoidance'
         },
         {
@@ -539,14 +550,20 @@
           text: 'Решить проблему вручную',
           quote: 'Затащить проект, даже если коллегам придётся забыть про сон',
           effect: { exp: 2, adap: 0, res: -1 },
-          reaction: 'action'
+          reaction: 'action',
+          rntCost: 1
         },
         {
           text: 'Перенастроить ИИ-инструменты',
           quote: 'Автоматизировать исправления, проверку и восстановление через AI',
           effect: { exp: 1, adap: 1, res: 0 },
           reaction: 'action',
-          requiresFlag: 'ai_tools'
+          rntCost: 1,
+          requires: { adap: 7 },
+          fallback: {
+            effect: { exp: 1, adap: 0, res: 0 },
+            rntDelta: 1
+          }
         }
       ]
     },
@@ -558,7 +575,7 @@
         {
           text: 'Остаться исполнителем',
           quote: 'Стать сильным вертикальным специалистом, не планирующим руководить',
-          effect: { exp: 1, adap: -1, res: 0 },
+          effect: { exp: 2, adap: -1, res: 0 },
           reaction: 'avoidance'
         },
         {
@@ -572,6 +589,7 @@
           quote: 'Руководить людьми, отвечать за команду и влиять на стратегию',
           effect: { exp: -1, adap: 1, res: 3 },
           reaction: 'action',
+          rntCost: 1,
           barrier: true,
           requires: { res: 8 },
           fallback: {
@@ -584,6 +602,7 @@
           quote: 'Сотрудник, к которому приходят за сложными решениями и независимым мнением',
           effect: { exp: 3, adap: 0, res: -1 },
           reaction: 'action',
+          rntCost: 1,
           requires: { exp: 9 },
           fallback: {
             effect: { exp: 2, adap: 0, res: -1 },
@@ -595,6 +614,7 @@
           quote: 'Перейти от чужих задач к собственному продукту, сервису или бизнесу',
           effect: { exp: 0, adap: 2, res: 1 },
           reaction: 'action',
+          rntCost: 1,
           barrier: true,
           requiresFlag: 'market_leap'
         }
