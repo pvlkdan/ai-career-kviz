@@ -908,7 +908,7 @@ test('getConclusion обрабатывает ровный профиль в ба
   assert.equal(lowBalanced.links.length, 1);
   assert.equal(lowBalanced.links[0].id, 'netology-free');
   assert.ok(lowBalanced.text.includes('Дизайнер'));
-  assert.ok(lowBalanced.text.includes('до 7–8'), 'совет для базовой полосы — подтянуть до 7–8');
+  assert.ok(lowBalanced.text.includes('до 10–11'), 'совет для базовой полосы — подтянуть до 10–11');
 
   const midBalanced = logic.getConclusion(makeState({
     roleId: 'designer',
@@ -924,7 +924,7 @@ test('getConclusion обрабатывает ровный профиль в ба
   assert.equal(midBalanced.support, false);
   assert.deepEqual(midBalanced.links, []);
   assert.ok(midBalanced.text.includes('хорошая база'));
-  assert.equal(midBalanced.text.includes('до 7–8'), false);
+  assert.equal(midBalanced.text.includes('до 10–11'), false);
 });
 
 test('getConclusion при одном слабом навыке отдаёт ссылку под этот навык', () => {
@@ -943,7 +943,7 @@ test('getConclusion при одном слабом навыке отдаёт с�
   assert.ok(outcome.links[0].note.includes('экспертизу'));
 });
 
-test('getConclusion при равных слабых навыках дедуплицирует ссылки по URL', () => {
+test('getConclusion при равных слабых навыках объединяет ссылки по URL', () => {
   const outcome = logic.getConclusion({
     roleId: 'analyst',
     exp: 3,
@@ -955,7 +955,37 @@ test('getConclusion при равных слабых навыках дедупл
 
   assert.equal(outcome.support, true);
   assert.equal(outcome.links.length, 1);
-  assert.equal(outcome.links[0].id, 'netology-free-exp');
+  assert.equal(outcome.links[0].id, 'netology-free');
+  assert.equal(outcome.links[0].url, 'https://netology.ru/navigation?price=free');
+});
+
+test('getConclusion при двух слабых навыках отдаёт одну ссылку с пояснением для обоих', () => {
+  const originalNote = logic.SUPPORT_LINKS.exp.note;
+  const outcome = logic.getConclusion({
+    roleId: 'analyst',
+    exp: 2,
+    adap: 2,
+    res: 8,
+    round: logic.ROUNDS.length,
+    finished: true
+  });
+
+  assert.equal(outcome.support, true);
+  assert.equal(outcome.links.length, 1);
+  assert.equal(outcome.links[0].id, 'netology-free');
+  assert.equal(outcome.links[0].title, logic.SUPPORT_LINKS.exp.title);
+  assert.equal(outcome.links[0].url, 'https://netology.ru/navigation?price=free');
+  assert.ok(outcome.links[0].note.includes('экспертизу'), 'потеряна цель первого навыка');
+  assert.ok(outcome.links[0].note.includes('адаптивность'), 'потеряна цель второго навыка');
+  assert.equal(
+    outcome.links[0].note,
+    'Каталог бесплатных курсов: выберите направление, чтобы подтянуть экспертизу и адаптивность.'
+  );
+  assert.equal(logic.SUPPORT_LINKS.exp.note, originalNote, 'исходные данные ссылок не должны меняться');
+  assert.equal(
+    logic.SUPPORT_LINKS.exp.note,
+    'Каталог бесплатных курсов: выберите направление, чтобы подтянуть экспертизу.'
+  );
 });
 
 test('getConclusion при равных слабых навыках перечисляет все', () => {

@@ -14,7 +14,8 @@
 
   if (!data || !data.ROLES || !data.ROLE_CLUSTERS || !data.CLUSTERS ||
       !data.ROUNDS || !data.VERDICTS ||
-      !data.CONCLUSIONS || !data.SUPPORT_LINKS || !data.MEMES ||
+      !data.CONCLUSIONS || !data.SUPPORT_LINKS || !data.SUPPORT_NOTE_TEMPLATE ||
+      !data.MEMES ||
       !data.REACTIONS || !data.RNT_BANDS || !data.RNT_BARRIER_AT ||
       !data.FLAGS || !data.CONDITION_TEXTS || !data.RNT_CONCLUSIONS) {
     throw new Error('GameData не загружен: проверьте порядок подключения скриптов');
@@ -27,6 +28,7 @@
   var VERDICTS = data.VERDICTS;
   var CONCLUSIONS = data.CONCLUSIONS;
   var SUPPORT_LINKS = data.SUPPORT_LINKS;
+  var SUPPORT_NOTE_TEMPLATE = data.SUPPORT_NOTE_TEMPLATE;
   var MEMES = data.MEMES;
   var RNT_BANDS = data.RNT_BANDS;
   var RNT_BARRIER_AT = data.RNT_BARRIER_AT;
@@ -438,7 +440,7 @@
 
   /**
    * Фактические изменения статов между двумя состояниями.
-   * Учитывает кламп: при упоре в 10 или 0 вернёт реальную дельту.
+   * Учитывает кламп: при упоре в 15 или 0 вернёт реальную дельту.
    * @param {object} before
    * @param {object} after
    * @returns {{exp: number, adap: number, res: number}}
@@ -583,7 +585,7 @@
       var low = strong.band === 'low';
       var balancedText = 'Как ' + role.name + ', вы держите ровный профиль: все три навыка на одном уровне. ' +
         (low
-          ? 'Пока это база: выберите один навык и подтяните его до 7–8.'
+          ? 'Пока это база: выберите один навык и подтяните его до 10–11.'
           : 'Это хорошая база, чтобы двигаться дальше без перекосов.');
       return {
         roleId: role.id,
@@ -622,17 +624,39 @@
     var support = weak.band === 'low';
     var links = [];
     if (support) {
-      var seenUrls = Object.create(null);
+      var groups = [];
+      var groupByUrl = Object.create(null);
       weakKeys.forEach(function (key) {
         var link = SUPPORT_LINKS[key];
         if (!link) {
           throw new Error('Нет ссылки поддержки для навыка ' + key);
         }
-        if (seenUrls[link.url]) {
+        if (hasOwn(groupByUrl, link.url)) {
+          groupByUrl[link.url].keys.push(key);
           return;
         }
-        seenUrls[link.url] = true;
-        links.push(link);
+        var group = { link: link, keys: [key] };
+        groupByUrl[link.url] = group;
+        groups.push(group);
+      });
+      groups.forEach(function (group) {
+        if (group.keys.length === 1) {
+          links.push(group.link);
+          return;
+        }
+        var goals = group.keys.map(function (key) {
+          var item = SUPPORT_LINKS[key];
+          if (!item.goal) {
+            throw new Error('Нет цели поддержки для навыка ' + key);
+          }
+          return item.goal;
+        });
+        links.push({
+          id: SUPPORT_LINKS.general.id,
+          title: group.link.title,
+          url: group.link.url,
+          note: SUPPORT_NOTE_TEMPLATE.replace('{goals}', goals.join(CONDITION_TEXTS.conjunction))
+        });
       });
     }
 

@@ -665,11 +665,14 @@
 
   // Бесплатные материалы: одна стабильная ссылка на каталог с фильтром.
   var SUPPORT_LINKS = {
-    exp: { id: 'netology-free-exp', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', note: 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть экспертизу.' },
-    adap: { id: 'netology-free-adap', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', note: 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть адаптивность.' },
-    res: { id: 'netology-free-res', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', note: 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть ресурс развития.' },
+    exp: { id: 'netology-free-exp', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', goal: 'экспертизу', note: 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть экспертизу.' },
+    adap: { id: 'netology-free-adap', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', goal: 'адаптивность', note: 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть адаптивность.' },
+    res: { id: 'netology-free-res', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', goal: 'ресурс развития', note: 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть ресурс развития.' },
     general: { id: 'netology-free', title: 'Бесплатные курсы Нетологии', url: 'https://netology.ru/navigation?price=free', note: 'Вводные курсы по нейросетям, аналитике, дизайну и маркетингу — без оплаты.' }
   };
+
+  // Пояснение для одной ссылки, когда слабых навыков несколько.
+  var SUPPORT_NOTE_TEMPLATE = 'Каталог бесплатных курсов: выберите направление, чтобы подтянуть {goals}.';
 
   // Корпоративный юмор.
   var MEMES = [
@@ -693,6 +696,7 @@
     VERDICTS: VERDICTS,
     CONCLUSIONS: CONCLUSIONS,
     SUPPORT_LINKS: SUPPORT_LINKS,
+    SUPPORT_NOTE_TEMPLATE: SUPPORT_NOTE_TEMPLATE,
     MEMES: MEMES,
     RNT_BANDS: RNT_BANDS,
     RNT_BARRIER_AT: RNT_BARRIER_AT,

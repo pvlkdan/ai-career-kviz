@@ -437,6 +437,20 @@
             ? option.fallback.effect
             : option.effect;
         var changes = describeApplied(applied, rawEffect);
+        var prevFlags = Array.isArray(before.flags) ? before.flags : [];
+        var nextFlags = Array.isArray(after.flags) ? after.flags : [];
+        var newFlagLabels = [];
+        nextFlags.forEach(function (flagId) {
+            if (prevFlags.indexOf(flagId) !== -1) {
+                return;
+            }
+            var flag = logic.FLAGS && logic.FLAGS[flagId];
+            if (flag && typeof flag.label === 'string' && flag.label) {
+                newFlagLabels.push(flag.label);
+            } else if (typeof flagId === 'string' && flagId) {
+                newFlagLabels.push(flagId);
+            }
+        });
         byId('reveal-title').textContent = 'Вы выбрали: ' + option.text;
         byId('reveal-quote').textContent = '\u00AB' + option.quote + '\u00BB';
         var revealNote = byId('reveal-note');
@@ -454,6 +468,9 @@
         if (bandChanged) {
             revealParts.push('состояние: ' + logic.rntLabel(after).toLowerCase());
         }
+        newFlagLabels.forEach(function (label) {
+            revealParts.push('получен флаг: ' + label);
+        });
         byId('reveal-deltas').textContent = revealParts.length
             ? revealParts.join(', ')
             : 'Показатели не изменились.';
@@ -463,6 +480,9 @@
         if (bandChanged) {
             statusText += ' Состояние: ' + logic.rntLabel(after) + '.';
         }
+        newFlagLabels.forEach(function (label) {
+            statusText += ' Получен флаг: ' + label + '.';
+        });
         byId('choice-status').textContent = statusText;
         byId('btn-next').textContent = state.finished ? 'К итогам' : 'Следующий раунд';
         byId('reveal').hidden = false;
@@ -687,6 +707,8 @@
         if (!selectedRoleId) {
             return;
         }
+        revealing = false;
+        stopAnimation();
         state = logic.createGame(selectedRoleId);
         renderRound();
     }
@@ -707,7 +729,7 @@
         });
         byId('btn-start').addEventListener('click', startGame);
         byId('btn-next').addEventListener('click', nextStep);
-        byId('btn-restart').addEventListener('click', restart);
+        byId('btn-restart').addEventListener('click', startGame);
         byId('btn-other-role').addEventListener('click', restart);
     }
 

@@ -19,6 +19,8 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const HTML = read('index.html');
 const CSS = read('css/styles.css');
 const UI = read('js/ui.js');
+const LOGIC = read('js/logic.js');
+const DATA = read('js/data.js');
 
 /* ---------- Границы и мусорные входы ---------- */
 
@@ -1717,4 +1719,425 @@ test('QA 2.0: UI и разметка показывают 10 раундов и �
   assert.equal(/state\.(?:rnt|flags)\b/.test(UI), false, 'ui.js читает state.rnt/state.flags');
   assert.equal(/\.innerHTML\s*=/.test(UI), false, 'innerHTML в ui.js');
   assert.equal(/\.style\./.test(UI), false, 'inline-стили в ui.js');
+});
+
+/* ---------- Версия 2.0.1: AC-47…AC-50 (кнопки, поддержка, флаги, шкала) ---------- */
+
+function makeFinalState(roleId, values) {
+  return {
+    roleId: roleId,
+    exp: values.exp,
+    adap: values.adap,
+    res: values.res,
+    rnt: 0,
+    flags: [],
+    barrierHit: false,
+    round: logic.ROUNDS.length,
+    finished: true
+  };
+}
+
+test('QA 2.0.1 (AC-47): btn-restart запускает новую игру, btn-other-role сбрасывает выбор', () => {
+  const bindFn = sliceBetween(UI, 'function bind()', 'function init()');
+
+  assert.ok(
+    /byId\('btn-restart'\)\.addEventListener\('click',\s*startGame\)/.test(bindFn),
+    'btn-restart должен вызывать startGame'
+  );
+  assert.ok(
+    /byId\('btn-other-role'\)\.addEventListener\('click',\s*restart\)/.test(bindFn),
+    'btn-other-role должен вызывать restart'
+  );
+  assert.equal(
+    /byId\('btn-restart'\)\.addEventListener\('click',\s*restart\)/.test(bindFn),
+    false,
+    'btn-restart всё ещё привязан к restart'
+  );
+  assert.equal(
+    /byId\('btn-other-role'\)\.addEventListener\('click',\s*startGame\)/.test(bindFn),
+    false,
+    'btn-other-role привязан к startGame'
+  );
+  assert.equal(
+    (bindFn.match(/byId\('btn-restart'\)\.addEventListener/g) || []).length,
+    1,
+    'btn-restart привязан не один раз'
+  );
+  assert.equal(
+    (bindFn.match(/byId\('btn-other-role'\)\.addEventListener/g) || []).length,
+    1,
+    'btn-other-role привязан не один раз'
+  );
+
+  const startGameFn = sliceBetween(UI, 'function startGame()', 'function restart()');
+  assert.ok(/if \(!selectedRoleId\) \{\s*return;\s*\}/.test(startGameFn), 'startGame без проверки выбранной роли');
+  assert.ok(
+    /state = logic\.createGame\(selectedRoleId\)/.test(startGameFn),
+    'startGame не создаёт состояние заново через logic.createGame(selectedRoleId)'
+  );
+  assert.ok(/revealing = false/.test(startGameFn), 'startGame не сбрасывает revealing');
+  assert.ok(/stopAnimation\(\)/.test(startGameFn), 'startGame не останавливает анимацию');
+  assert.ok(/renderRound\(\)/.test(startGameFn), 'startGame не перерисовывает раунд');
+  assert.equal(
+    /resetRoleSelection|screen-start|state = null/.test(startGameFn),
+    false,
+    'startGame не должен сбрасывать роль или возвращать на стартовый экран'
+  );
+
+  const restartFn = sliceBetween(UI, 'function restart()', 'function bind()');
+  assert.ok(/state = null/.test(restartFn), 'restart не сбрасывает состояние');
+  assert.ok(/resetRoleSelection\(\)/.test(restartFn), 'restart не сбрасывает выбор роли');
+  assert.ok(/showScreen\('screen-start'/.test(restartFn), 'restart не возвращает на стартовый экран');
+});
+
+test('QA 2.0.1 (AC-48): данные поддержки заморожены, цели и шаблон на месте', () => {
+  const data = require('../js/data.js');
+
+  assert.equal(typeof data.SUPPORT_NOTE_TEMPLATE, 'string', 'SUPPORT_NOTE_TEMPLATE не строка');
+  assert.ok(data.SUPPORT_NOTE_TEMPLATE.includes('{goals}'), 'в шаблоне нет {goals}');
+  assert.ok(/var SUPPORT_NOTE_TEMPLATE = '[^']*\{goals\}[^']*';/.test(DATA), 'шаблон не объявлен в data.js');
+  assert.equal(
+    (LOGIC.match(/SUPPORT_NOTE_TEMPLATE\s*=(?!=)/g) || []).length,
+    1,
+    'SUPPORT_NOTE_TEMPLATE переприсваивается в logic.js'
+  );
+
+  assert.deepEqual(Object.keys(logic.SUPPORT_LINKS).sort(), ['adap', 'exp', 'general', 'res']);
+  assert.equal(logic.SUPPORT_LINKS.general.id, 'netology-free', 'общая ссылка изменила id');
+  assert.equal(logic.SUPPORT_LINKS.general.url, 'https://netology.ru/navigation?price=free');
+
+  ['exp', 'adap', 'res'].forEach((key) => {
+    const link = logic.SUPPORT_LINKS[key];
+    assert.equal(link.id, 'netology-free-' + key, `${key}: id ссылки изменился`);
+    assert.equal(link.url, 'https://netology.ru/navigation?price=free', `${key}: url изменился`);
+    assert.equal(link.title, 'Бесплатные курсы Нетологии', `${key}: заголовок ссылки изменился`);
+    assert.equal(typeof link.goal, 'string', `${key}: goal не строка`);
+    assert.ok(link.goal.trim().length > 0, `${key}: пустой goal`);
+    assert.ok(link.note.includes(link.goal), `${key}: note не содержит свою цель`);
+  });
+
+  assert.deepEqual(
+    {
+      exp: logic.SUPPORT_LINKS.exp.goal,
+      adap: logic.SUPPORT_LINKS.adap.goal,
+      res: logic.SUPPORT_LINKS.res.goal
+    },
+    { exp: 'экспертизу', adap: 'адаптивность', res: 'ресурс развития' },
+    'цели поддержки изменились'
+  );
+
+  assert.ok(Object.isFrozen(logic.SUPPORT_LINKS), 'SUPPORT_LINKS не заморожен');
+  ['exp', 'adap', 'res', 'general'].forEach((key) => {
+    assert.ok(Object.isFrozen(logic.SUPPORT_LINKS[key]), `${key}: запись SUPPORT_LINKS не заморожена`);
+    assert.throws(() => {
+      logic.SUPPORT_LINKS[key].goal = 'x';
+    }, TypeError, `${key}: goal мутируется`);
+    assert.throws(() => {
+      logic.SUPPORT_LINKS[key].note = 'x';
+    }, TypeError, `${key}: note мутируется`);
+  });
+  assert.throws(() => {
+    logic.SUPPORT_LINKS.exp = null;
+  }, TypeError, 'SUPPORT_LINKS заменяется целиком');
+});
+
+test('QA 2.0.1 (AC-48): два слабых навыка — одна ссылка с обеими целями, данные не мутируются', () => {
+  const data = require('../js/data.js');
+  const templateBefore = data.SUPPORT_NOTE_TEMPLATE;
+  const linksSnapshot = JSON.parse(JSON.stringify(logic.SUPPORT_LINKS));
+  const conjunction = logic.CONDITION_TEXTS.conjunction;
+  assert.equal(conjunction, ' и ', 'союз conjunction изменился');
+
+  assert.equal(
+    data.SUPPORT_NOTE_TEMPLATE.replace('{goals}', 'экспертизу' + conjunction + 'адаптивность'),
+    'Каталог бесплатных курсов: выберите направление, чтобы подтянуть экспертизу и адаптивность.',
+    'шаблон с двумя целями даёт неожиданный текст'
+  );
+
+  const pairs = [[0, 1], [0, 2], [1, 2]];
+  logic.ROLES.forEach((role) => {
+    pairs.forEach(([first, second]) => {
+      const values = { exp: 9, adap: 9, res: 9 };
+      values[logic.KEYS[first]] = 2;
+      values[logic.KEYS[second]] = 2;
+      const where = `${role.id}/${logic.KEYS[first]}+${logic.KEYS[second]}`;
+      const outcome = logic.getConclusion(makeFinalState(role.id, values));
+
+      assert.equal(outcome.support, true, `${where}: поддержка пропала`);
+      assert.equal(outcome.weakKeys.length, 2, `${where}: слабых навыков должно быть два`);
+      assert.equal(outcome.links.length, 1, `${where}: ссылка должна быть одна`);
+      const link = outcome.links[0];
+      assert.equal(link.id, 'netology-free', `${where}: id объединённой ссылки`);
+      assert.equal(link.url, logic.SUPPORT_LINKS.general.url, `${where}: url объединённой ссылки`);
+      assert.equal(
+        link.title,
+        logic.SUPPORT_LINKS[outcome.weakKeys[0]].title,
+        `${where}: заголовок ссылки`
+      );
+
+      const goals = outcome.weakKeys.map((key) => logic.SUPPORT_LINKS[key].goal);
+      const expectedNote = data.SUPPORT_NOTE_TEMPLATE.replace('{goals}', goals.join(conjunction));
+      assert.equal(link.note, expectedNote, `${where}: note не совпадает с шаблоном`);
+      goals.forEach((goal) => {
+        assert.ok(link.note.includes(goal), `${where}: note потерял цель «${goal}»`);
+      });
+      assert.equal(link.note.includes('{goals}'), false, `${where}: незаполненный {goals}`);
+      assert.equal(/undefined|NaN/.test(link.note), false, `${where}: мусор в note`);
+
+      assert.notEqual(link, logic.SUPPORT_LINKS.exp, `${where}: ссылка совпала с исходной exp`);
+      assert.notEqual(link, logic.SUPPORT_LINKS.adap, `${where}: ссылка совпала с исходной adap`);
+      assert.notEqual(link, logic.SUPPORT_LINKS.general, `${where}: ссылка совпала с general`);
+
+      const again = logic.getConclusion(makeFinalState(role.id, values));
+      assert.notEqual(again.links[0], link, `${where}: повторный вызов вернул тот же объект ссылки`);
+      assert.deepEqual(again.links[0], link, `${where}: повторный вызов дал другой текст ссылки`);
+    });
+  });
+
+  assert.equal(data.SUPPORT_NOTE_TEMPLATE, templateBefore, 'SUPPORT_NOTE_TEMPLATE изменился');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(logic.SUPPORT_LINKS)),
+    linksSnapshot,
+    'SUPPORT_LINKS изменились после getConclusion'
+  );
+});
+
+test('QA 2.0.1 (AC-48): один слабый навык — прежняя ссылка, границы 5 и 6', () => {
+  logic.KEYS.forEach((key) => {
+    const values = { exp: 9, adap: 9, res: 9 };
+    values[key] = 2;
+    const outcome = logic.getConclusion(makeFinalState('analyst', values));
+    assert.equal(outcome.support, true, `${key}: поддержка пропала`);
+    assert.equal(outcome.links.length, 1, `${key}: ссылка должна быть одна`);
+    assert.equal(outcome.links[0], logic.SUPPORT_LINKS[key], `${key}: ссылка не исходная запись`);
+    assert.equal(outcome.links[0].id, 'netology-free-' + key, `${key}: id одиночной ссылки`);
+    assert.equal(outcome.links[0].note, logic.SUPPORT_LINKS[key].note, `${key}: note одиночной ссылки`);
+  });
+
+  const lowBoundary = logic.VERDICTS[0].upTo;
+  const midStart = lowBoundary + 1;
+  assert.equal(lowBoundary, 5, 'нижняя полоса должна заканчиваться на 5');
+  assert.equal(midStart, 6, 'средняя полоса должна начинаться с 6');
+
+  const lowPair = logic.getConclusion(makeFinalState('analyst', { exp: 10, adap: lowBoundary, res: lowBoundary }));
+  assert.equal(lowPair.support, true, 'два слабых на границе 5: поддержка должна быть');
+  assert.equal(lowPair.links.length, 1);
+  assert.equal(lowPair.links[0].id, 'netology-free');
+  assert.ok(lowPair.links[0].note.includes('адаптивность') && lowPair.links[0].note.includes('ресурс развития'));
+
+  const midPair = logic.getConclusion(makeFinalState('analyst', { exp: 10, adap: midStart, res: midStart }));
+  assert.equal(midPair.support, false, 'на 6 поддержки быть не должно');
+  assert.deepEqual(midPair.links, []);
+
+  const lowSingle = logic.getConclusion(makeFinalState('analyst', { exp: 10, adap: 10, res: lowBoundary }));
+  assert.equal(lowSingle.support, true);
+  assert.equal(lowSingle.links[0].id, 'netology-free-res');
+
+  const midSingle = logic.getConclusion(makeFinalState('analyst', { exp: 10, adap: 10, res: midStart }));
+  assert.equal(midSingle.support, false);
+  assert.deepEqual(midSingle.links, []);
+});
+
+test('QA 2.0.1 (AC-48): перебор нижней полосы — слабых не бывает ровно три разных', () => {
+  const conjunction = logic.CONDITION_TEXTS.conjunction;
+  const lowBoundary = logic.VERDICTS[0].upTo;
+
+  for (let exp = 0; exp <= lowBoundary; exp += 1) {
+    for (let adap = 0; adap <= lowBoundary; adap += 1) {
+      for (let res = 0; res <= lowBoundary; res += 1) {
+        const where = `${exp}/${adap}/${res}`;
+        const outcome = logic.getConclusion(makeFinalState('analyst', { exp, adap, res }));
+        assert.equal(outcome.support, true, `${where}: в нижней полосе не должно быть без поддержки`);
+
+        if (outcome.balanced) {
+          assert.equal(outcome.weakKeys.length, 0, `${where}: у ровного профиля нет слабых`);
+          assert.equal(outcome.links.length, 1, `${where}: одна общая ссылка`);
+          assert.equal(outcome.links[0], logic.SUPPORT_LINKS.general, `${where}: общая ссылка`);
+          continue;
+        }
+
+        assert.ok(
+          outcome.weakKeys.length === 1 || outcome.weakKeys.length === 2,
+          `${where}: слабых навыков ${outcome.weakKeys.length}, ожидалось 1 или 2`
+        );
+        assert.equal(outcome.links.length, 1, `${where}: ссылка должна быть одна`);
+
+        if (outcome.weakKeys.length === 1) {
+          const key = outcome.weakKeys[0];
+          assert.equal(outcome.links[0].id, 'netology-free-' + key, `${where}: id одиночной ссылки`);
+          assert.equal(outcome.links[0], logic.SUPPORT_LINKS[key], `${where}: не исходная ссылка`);
+        } else {
+          const goals = outcome.weakKeys.map((key) => logic.SUPPORT_LINKS[key].goal);
+          assert.equal(outcome.links[0].id, 'netology-free', `${where}: id объединённой ссылки`);
+          assert.ok(
+            outcome.links[0].note.includes(goals[0]) && outcome.links[0].note.includes(goals[1]),
+            `${where}: в note нет обеих целей`
+          );
+          assert.ok(
+            outcome.links[0].note.includes(goals[0] + conjunction + goals[1]),
+            `${where}: цели не соединены conjunction`
+          );
+          assert.equal(outcome.links[0].note.includes('{goals}'), false, `${where}: незаполненный {goals}`);
+        }
+      }
+    }
+  }
+});
+
+test('QA 2.0.1 (AC-49): makeChoice выводит новый флаг в reveal-deltas и choice-status', () => {
+  const makeChoice = sliceBetween(UI, 'function makeChoice(', 'function nextStep(');
+
+  assert.ok(
+    /var prevFlags = Array\.isArray\(before\.flags\) \? before\.flags : \[\]/.test(makeChoice),
+    'makeChoice не читает before.flags с защитой от старого состояния'
+  );
+  assert.ok(
+    /var nextFlags = Array\.isArray\(after\.flags\) \? after\.flags : \[\]/.test(makeChoice),
+    'makeChoice не читает after.flags с защитой от старого состояния'
+  );
+  assert.ok(/var newFlagLabels = \[\]/.test(makeChoice), 'нет списка подписей новых флагов');
+  assert.ok(
+    /prevFlags\.indexOf\(flagId\) !== -1/.test(makeChoice),
+    'makeChoice не отсеивает уже имевшиеся флаги'
+  );
+  assert.ok(
+    /logic\.FLAGS && logic\.FLAGS\[flagId\]/.test(makeChoice),
+    'подпись флага не берётся из logic.FLAGS'
+  );
+  assert.ok(/flag\.label/.test(makeChoice), 'makeChoice не использует FLAGS[].label');
+  assert.ok(/newFlagLabels\.push\(flag\.label\)/.test(makeChoice), 'подпись флага не попадает в newFlagLabels');
+  assert.ok(/newFlagLabels\.push\(flagId\)/.test(makeChoice), 'нет fallback на id флага');
+
+  assert.ok(
+    /newFlagLabels\.forEach\(function \(label\) \{\s*revealParts\.push\('получен флаг: ' \+ label\);\s*\}\)/.test(makeChoice),
+    'reveal-deltas не получает «получен флаг: <label>» условно по newFlagLabels'
+  );
+  assert.ok(
+    /newFlagLabels\.forEach\(function \(label\) \{\s*statusText \+= ' Получен флаг: ' \+ label \+ '\.';\s*\}\)/.test(makeChoice),
+    'choice-status не получает «Получен флаг: <label>.» условно по newFlagLabels'
+  );
+  assert.equal(
+    (makeChoice.match(/получен флаг:/gi) || []).length,
+    2,
+    'фразы про флаг должны быть только в двух условных циклах'
+  );
+  assert.ok(
+    makeChoice.indexOf('newFlagLabels') < makeChoice.indexOf("byId('reveal-deltas')"),
+    'новые флаги вычисляются уже после записи reveal-deltas'
+  );
+
+  const tail = makeChoice.slice(makeChoice.indexOf("byId('reveal-deltas')"));
+  assert.ok(tail.includes("byId('choice-status')"), 'в хвосте makeChoice нет записи choice-status');
+  assert.equal(
+    /after\.rnt|rntDelta|maxRnt|\brnt\b|\bRNT\b/.test(tail),
+    false,
+    'числовое значение rnt или термин RNT попадает в текст после выбора'
+  );
+});
+
+test('QA 2.0.1 (AC-49): applyChoice добавляет флаг только у опции с setsFlag, подпись есть в FLAGS', () => {
+  const flagOptions = allOptionEntries().filter(({ option }) => option.setsFlag);
+  assert.equal(flagOptions.length, 4, 'опций с setsFlag должно быть 4');
+
+  flagOptions.forEach(({ roundIndex, optionIndex, option }) => {
+    const state = {
+      roleId: 'copywriter',
+      exp: 5,
+      adap: 5,
+      res: 5,
+      rnt: 0,
+      flags: [],
+      barrierHit: false,
+      round: roundIndex,
+      finished: false
+    };
+    const info = logic.getCheckInfo(option, state);
+    assert.equal(info.locked, false, `${option.setsFlag}: опция неожиданно заблокирована на старте раунда`);
+    const after = logic.applyChoice(state, optionIndex);
+    const newFlags = after.flags.filter((id) => state.flags.indexOf(id) === -1);
+    assert.deepEqual(newFlags, [option.setsFlag], `${option.setsFlag}: новый флаг не совпал`);
+    const label = logic.FLAGS[option.setsFlag].label;
+    assert.equal(typeof label, 'string', `${option.setsFlag}: label не строка`);
+    assert.ok(label.trim().length > 0, `${option.setsFlag}: пустой label`);
+    assert.equal(/RNT/i.test(label), false, `${option.setsFlag}: RNT в label`);
+    assert.equal(/\d/.test(label), false, `${option.setsFlag}: цифра в label`);
+  });
+
+  const plainState = {
+    roleId: 'copywriter',
+    exp: 5,
+    adap: 5,
+    res: 5,
+    rnt: 0,
+    flags: [],
+    barrierHit: false,
+    round: 0,
+    finished: false
+  };
+  const plainOption = logic.ROUNDS[0].options[0];
+  assert.equal(plainOption.setsFlag, undefined, 'у опции 0 первого раунда появился setsFlag');
+  const plainAfter = logic.applyChoice(plainState, 0);
+  assert.deepEqual(plainAfter.flags, plainState.flags, 'флаги изменились у опции без setsFlag');
+  assert.equal(
+    plainAfter.flags.filter((id) => plainState.flags.indexOf(id) === -1).length,
+    0,
+    'у опции без setsFlag не должно быть новых флагов'
+  );
+
+  const repeatState = {
+    roleId: 'copywriter',
+    exp: 5,
+    adap: 5,
+    res: 5,
+    rnt: 0,
+    flags: ['team_ally'],
+    barrierHit: false,
+    round: 3,
+    finished: false
+  };
+  const teamOptionIndex = logic.ROUNDS[3].options.findIndex((option) => option.setsFlag === 'team_ally');
+  assert.ok(teamOptionIndex > -1, 'в раунде 4 нет опции с setsFlag team_ally');
+  const repeatAfter = logic.applyChoice(repeatState, teamOptionIndex);
+  assert.deepEqual(repeatAfter.flags, ['team_ally'], 'повторный setsFlag продублировал флаг');
+  assert.equal(
+    repeatAfter.flags.filter((id) => repeatState.flags.indexOf(id) === -1).length,
+    0,
+    'уже имеющийся флаг не должен считаться новым'
+  );
+});
+
+test('QA 2.0.1 (AC-50): комментарий diffStates про 15, совет ровного профиля про 10–11', () => {
+  const diffComment = sliceBetween(LOGIC, 'Фактические изменения статов', 'function diffStates(');
+  assert.ok(diffComment.includes('15'), 'комментарий к diffStates не упоминает предел 15');
+  assert.ok(
+    /при упоре в 15 или 0/.test(diffComment),
+    'комментарий к diffStates должен говорить «при упоре в 15 или 0»'
+  );
+  assert.equal(diffComment.includes('10 или 0'), false, 'в комментарии к diffStates осталась шкала 10/0');
+  assert.equal(LOGIC.includes('10 или 0'), false, 'в logic.js остался след «10 или 0»');
+  assert.equal(LOGIC.includes('до 7–8'), false, 'в logic.js остался старый совет «до 7–8»');
+  assert.equal(DATA.includes('до 7–8'), false, 'в data.js остался старый совет «до 7–8»');
+  assert.equal(UI.includes('до 7–8'), false, 'в ui.js остался старый совет «до 7–8»');
+
+  const lowBoundary = logic.VERDICTS[0].upTo;
+  logic.ROLES.forEach((role) => {
+    [0, 3, lowBoundary].forEach((value) => {
+      const outcome = logic.getConclusion(makeFinalState(role.id, { exp: value, adap: value, res: value }));
+      const where = `${role.id}/${value}`;
+      assert.equal(outcome.balanced, true, `${where}: профиль должен быть ровным`);
+      assert.equal(outcome.support, true, `${where}: поддержка для базовой полосы`);
+      assert.ok(outcome.text.includes('до 10–11'), `${where}: нет совета «до 10–11»`);
+      assert.equal(outcome.text.includes('до 7–8'), false, `${where}: остался совет «до 7–8»`);
+      assert.equal(outcome.texts.length, 1, `${where}: текст должен быть один`);
+      assert.equal(outcome.texts[0], outcome.text, `${where}: texts[0] != text`);
+    });
+
+    [lowBoundary + 1, 10, 11, logic.MAX_STAT].forEach((value) => {
+      const outcome = logic.getConclusion(makeFinalState(role.id, { exp: value, adap: value, res: value }));
+      const where = `${role.id}/${value}`;
+      assert.equal(outcome.balanced, true, `${where}: профиль должен быть ровным`);
+      assert.equal(outcome.text.includes('до 10–11'), false, `${where}: совет для базовой полосы в средней/высокой`);
+      assert.equal(outcome.text.includes('до 7–8'), false, `${where}: остался совет «до 7–8»`);
+    });
+  });
 });
