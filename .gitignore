@@ -1,0 +1,20 @@
+# ОС и редакторы
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Секреты и локальная конфигурация
+.env
+.env.*
+
+# Временные файлы и локальные бэкапы
+tmp/
+*.log
+bak/
+
+# Зависимости (проект без npm, страховка)
+node_modules/
+package-lock.json

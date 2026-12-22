@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <title>Карьерная адаптивность — игра-тест на 10 раундов</title>
+    <meta name="description" content="Игра-тест: выберите роль, пройдите 10 раундов решений и узнайте, насколько вы готовы к изменениям рынка труда в эпоху AI.">
+    <meta name="color-scheme" content="light">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Карьерная адаптивность — игра-тест на 10 раундов">
+    <meta property="og:description" content="Выберите роль, пройдите 10 раундов и узнайте, насколько вы готовы к изменениям рынка труда в эпоху AI.">
+    <meta property="og:url" content="https://maximgavrikov71.github.io/career-adaptability/">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+
+    <main class="app" id="main-content" tabindex="-1">
+
+        <!-- ЭКРАН 1: выбор роли -->
+        <section id="screen-start" class="screen" aria-labelledby="screen-title">
+            <h1 id="screen-title" tabindex="-1">Выберите свою роль</h1>
+            <p class="subtitle">
+                Каждая роль стартует со своими показателями: где-то глубже экспертиза,
+                где-то выше гибкость. Раунды и события общие для всех.
+            </p>
+            <p class="hint">Здесь нет правильных или неправильных ответов. Старайтесь отвечать так, как вы поступили бы в реальной жизни.</p>
+            <ul class="roles-grid" id="roles-list"></ul>
+            <p class="status" id="role-status" role="status">Роль не выбрана</p>
+            <div class="actions">
+                <button class="btn" id="btn-to-intro" type="button" disabled>Продолжить</button>
+            </div>
+        </section>
+
+        <!-- ЭКРАН 2: стартовые ресурсы -->
+        <section id="screen-intro" class="screen" aria-labelledby="intro-title" hidden>
+            <h1 id="intro-title" tabindex="-1">Стартовые ресурсы</h1>
+            <p class="subtitle" id="intro-desc">Ваши базовые показатели. В каждом раунде вы будете их менять, принимая решения.</p>
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat__value" id="start-exp">&mdash;</span>
+                    <span class="stat__label">экспертиза</span>
+                </div>
+                <div class="stat">
+                    <span class="stat__value" id="start-adap">&mdash;</span>
+                    <span class="stat__label">адаптивность</span>
+                </div>
+                <div class="stat">
+                    <span class="stat__value" id="start-res">&mdash;</span>
+                    <span class="stat__label">развитие</span>
+                </div>
+            </div>
+            <p class="tension-badge tension-badge--intro" id="intro-tension" data-band="calm">
+                <span class="tension-badge__label">Состояние:</span>
+                <span class="tension-badge__level" id="intro-tension-level">Спокойствие</span>
+            </p>
+            <p class="hint intro-note">Решения меняют не только навыки, но и внутреннее состояние. Избегание копит напряжение, переосмысление ситуации его снижает. При «Перегрузе» один из проактивных ходов становится недоступен.</p>
+            <p class="hint">Всего 10 раундов. Последствия выбора откроются после клика: карточки не показывают дельты заранее.</p>
+            <div class="actions actions--split">
+                <button class="btn btn--ghost" id="btn-back" type="button">Назад</button>
+                <button class="btn" id="btn-start" type="button">Начать игру</button>
+            </div>
+        </section>
+
+        <!-- ЭКРАН 3: раунд -->
+        <section id="screen-round" class="screen" aria-labelledby="round-title" hidden>
+            <div class="round-progress">
+                <span class="round-progress__label" id="round-progress-label">Раунд 1 из 10</span>
+                <progress class="round-progress__bar" id="round-progress" max="10" value="1" aria-label="Прогресс игры"></progress>
+            </div>
+
+            <div class="live" aria-live="polite">
+                <h2 id="round-title" tabindex="-1">Раунд 1</h2>
+                <p class="subtitle" id="round-desc"></p>
+            </div>
+
+            <dl class="mini-stats" aria-label="Текущие показатели">
+                <div class="mini-stat" id="stat-exp"><dt><abbr title="Экспертиза">Э</abbr></dt><dd id="current-exp">&mdash;</dd></div>
+                <div class="mini-stat" id="stat-adap"><dt><abbr title="Адаптивность">А</abbr></dt><dd id="current-adap">&mdash;</dd></div>
+                <div class="mini-stat" id="stat-res"><dt><abbr title="Ресурс развития">Р</abbr></dt><dd id="current-res">&mdash;</dd></div>
+            </dl>
+
+            <p class="tension-badge" id="tension-badge" data-band="calm">
+                <span class="tension-badge__label">Состояние:</span>
+                <span class="tension-badge__level" id="tension-level">Спокойствие</span>
+            </p>
+
+            <p class="status" id="choice-status" role="status"></p>
+
+            <div class="options" id="options-container"></div>
+
+            <section class="reveal" id="reveal" aria-labelledby="reveal-title" hidden>
+                <h3 class="reveal__title" id="reveal-title" tabindex="-1">Вы выбрали</h3>
+                <p class="reveal__quote" id="reveal-quote"></p>
+                <p class="reveal__note" id="reveal-note" hidden></p>
+                <p class="reveal__deltas" id="reveal-deltas"></p>
+                <button class="btn" id="btn-next" type="button">Следующий раунд</button>
+            </section>
+        </section>
+
+        <!-- ЭКРАН 4: итоги -->
+        <section id="screen-end" class="screen" aria-labelledby="end-title" hidden>
+            <h1 id="end-title" tabindex="-1">Итоги по каждому навыку</h1>
+            <p class="subtitle" id="end-desc">Вы прошли все 10 раундов. Вот что стало с вашим профилем.</p>
+
+            <div class="live" aria-live="polite">
+                <div id="results-container"></div>
+            </div>
+
+            <div class="outcome" id="outcome-container"></div>
+
+            <div class="actions actions--split">
+                <button class="btn btn--ghost" id="btn-restart" type="button">Играть снова</button>
+                <button class="btn" id="btn-other-role" type="button">Выбрать другую роль</button>
+            </div>
+        </section>
+
+        <p class="footer-note">
+            По мотивам выступления Александра Умрихина. Проект создан в образовательных
+            и развлекательных целях.
+        </p>
+    </main>
+
+    <noscript>
+        <p class="noscript">Для игры нужен JavaScript: он выключен в браузере.</p>
+    </noscript>
+
+    <script src="js/data.js"></script>
+    <script src="js/logic.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>
