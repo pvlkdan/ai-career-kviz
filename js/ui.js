@@ -261,8 +261,19 @@
     }
 
     function updateTensionBadge(currentState) {
+        document.body.dataset.band = logic.rntBand(currentState);
         paintTensionBadge('tension-badge', 'tension-level', currentState);
         paintTensionBadge('intro-tension', 'intro-tension-level', currentState);
+    }
+
+    function updateStatBars(currentState) {
+        KEYS.forEach(function (key) {
+            var bar = byId('bar-' + key);
+            if (bar) {
+                bar.max = logic.MAX_STAT;
+                bar.value = currentState[key];
+            }
+        });
     }
 
     function renderRound() {
@@ -283,6 +294,7 @@
             }
         });
         updateTensionBadge(state);
+        updateStatBars(state);
 
         byId('round-progress-label').textContent = 'Раунд ' + (state.round + 1) + ' из ' + logic.ROUNDS.length;
         var progress = byId('round-progress');
@@ -339,12 +351,15 @@
 
             var describedBy = [];
 
+            var footer = document.createElement('span');
+            footer.className = 'option-card__footer';
+
             if (info && info.requirement) {
                 var requirement = document.createElement('span');
                 requirement.className = 'option-card__requirement';
                 requirement.id = 'option-req-' + state.round + '-' + index;
                 requirement.textContent = info.requirement;
-                card.appendChild(requirement);
+                footer.appendChild(requirement);
                 describedBy.push(requirement.id);
             }
 
@@ -353,7 +368,7 @@
                 hint.className = 'option-card__hint';
                 hint.id = 'option-hint-' + state.round + '-' + index;
                 hint.textContent = logic.CONDITION_TEXTS.degradedHint;
-                card.appendChild(hint);
+                footer.appendChild(hint);
                 describedBy.push(hint.id);
             }
 
@@ -362,9 +377,13 @@
                 lock.className = 'option-card__lock';
                 lock.id = 'lock-reason-' + state.round + '-' + index;
                 lock.textContent = info.lockReason || '';
-                card.appendChild(lock);
+                footer.appendChild(lock);
                 describedBy.push(lock.id);
                 card.setAttribute('aria-disabled', 'true');
+            }
+
+            if (footer.childNodes.length) {
+                card.appendChild(footer);
             }
 
             if (describedBy.length) {
@@ -429,6 +448,7 @@
         });
 
         animateStats(before, after);
+        updateStatBars(after);
         KEYS.forEach(function (key) {
             flashStat(key, applied[key]);
         });
@@ -717,6 +737,7 @@
         state = null;
         revealing = false;
         stopAnimation();
+        document.body.dataset.band = 'calm';
         resetRoleSelection();
         showScreen('screen-start', 'screen-title');
     }
@@ -724,6 +745,7 @@
     function bind() {
         byId('btn-to-intro').addEventListener('click', showIntro);
         byId('btn-back').addEventListener('click', function () {
+            document.body.dataset.band = 'calm';
             resetRoleSelection();
             showScreen('screen-start', 'screen-title');
         });

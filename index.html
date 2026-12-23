@@ -76,16 +76,30 @@
                 <p class="subtitle" id="round-desc"></p>
             </div>
 
-            <dl class="mini-stats" aria-label="Текущие показатели">
-                <div class="mini-stat" id="stat-exp"><dt><abbr title="Экспертиза">Э</abbr></dt><dd id="current-exp">&mdash;</dd></div>
-                <div class="mini-stat" id="stat-adap"><dt><abbr title="Адаптивность">А</abbr></dt><dd id="current-adap">&mdash;</dd></div>
-                <div class="mini-stat" id="stat-res"><dt><abbr title="Ресурс развития">Р</abbr></dt><dd id="current-res">&mdash;</dd></div>
-            </dl>
+            <div class="round-hud">
+                <dl class="mini-stats" aria-label="Текущие показатели">
+                    <div class="mini-stat" id="stat-exp">
+                        <dt><abbr title="Экспертиза">Экспертиза</abbr></dt>
+                        <dd id="current-exp">&mdash;</dd>
+                        <progress class="mini-stat__bar" id="bar-exp" max="15" value="0" aria-hidden="true"></progress>
+                    </div>
+                    <div class="mini-stat" id="stat-adap">
+                        <dt><abbr title="Адаптивность">Адаптивность</abbr></dt>
+                        <dd id="current-adap">&mdash;</dd>
+                        <progress class="mini-stat__bar" id="bar-adap" max="15" value="0" aria-hidden="true"></progress>
+                    </div>
+                    <div class="mini-stat" id="stat-res">
+                        <dt><abbr title="Ресурс развития">Ресурс</abbr></dt>
+                        <dd id="current-res">&mdash;</dd>
+                        <progress class="mini-stat__bar" id="bar-res" max="15" value="0" aria-hidden="true"></progress>
+                    </div>
+                </dl>
 
-            <p class="tension-badge" id="tension-badge" data-band="calm">
-                <span class="tension-badge__label">Состояние:</span>
-                <span class="tension-badge__level" id="tension-level">Спокойствие</span>
-            </p>
+                <p class="tension-badge" id="tension-badge" data-band="calm">
+                    <span class="tension-badge__label">Состояние:</span>
+                    <span class="tension-badge__level" id="tension-level">Спокойствие</span>
+                </p>
+            </div>
 
             <p class="status" id="choice-status" role="status"></p>
 
