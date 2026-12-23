@@ -1887,7 +1887,7 @@ test('QA 2.0.1 (AC-48): данные поддержки заморожены, ц
       adap: logic.SUPPORT_LINKS.adap.goal,
       res: logic.SUPPORT_LINKS.res.goal
     },
-    { exp: 'экспертизу', adap: 'адаптивность', res: 'ресурс развития' },
+    { exp: 'экспертизу', adap: 'адаптивность', res: 'ресурс' },
     'цели поддержки изменились'
   );
 
@@ -1988,7 +1988,7 @@ test('QA 2.0.1 (AC-48): один слабый навык — прежняя сс
   assert.equal(lowPair.support, true, 'два слабых на границе 5: поддержка должна быть');
   assert.equal(lowPair.links.length, 1);
   assert.equal(lowPair.links[0].id, 'netology-free');
-  assert.ok(lowPair.links[0].note.includes('адаптивность') && lowPair.links[0].note.includes('ресурс развития'));
+  assert.ok(lowPair.links[0].note.includes('адаптивность') && lowPair.links[0].note.includes('ресурс'));
 
   const midPair = logic.getConclusion(makeFinalState('analyst', { exp: 10, adap: midStart, res: midStart }));
   assert.equal(midPair.support, false, 'на 6 поддержки быть не должно');
@@ -2049,7 +2049,7 @@ test('QA 2.0.1 (AC-48): перебор нижней полосы — слабы�
   }
 });
 
-test('QA 2.0.1 (AC-49): makeChoice выводит новый флаг в reveal-deltas и choice-status', () => {
+test('QA 2.0.1/2.2.1 (AC-49): makeChoice выводит открытое преимущество в reveal-deltas и choice-status', () => {
   const makeChoice = sliceBetween(UI, 'function makeChoice(', 'function nextStep(');
 
   assert.ok(
@@ -2074,17 +2074,17 @@ test('QA 2.0.1 (AC-49): makeChoice выводит новый флаг в reveal-
   assert.ok(/newFlagLabels\.push\(flagId\)/.test(makeChoice), 'нет fallback на id флага');
 
   assert.ok(
-    /newFlagLabels\.forEach\(function \(label\) \{\s*revealParts\.push\('получен флаг: ' \+ label\);\s*\}\)/.test(makeChoice),
-    'reveal-deltas не получает «получен флаг: <label>» условно по newFlagLabels'
+    /newFlagLabels\.forEach\(function \(label\) \{\s*revealParts\.push\('открыто преимущество: ' \+ label\);\s*\}\)/.test(makeChoice),
+    'reveal-deltas не получает «открыто преимущество: <label>» условно по newFlagLabels'
   );
   assert.ok(
-    /newFlagLabels\.forEach\(function \(label\) \{\s*statusText \+= ' Получен флаг: ' \+ label \+ '\.';\s*\}\)/.test(makeChoice),
-    'choice-status не получает «Получен флаг: <label>.» условно по newFlagLabels'
+    /newFlagLabels\.forEach\(function \(label\) \{\s*statusText \+= ' Открыто преимущество: ' \+ label \+ '\.';\s*\}\)/.test(makeChoice),
+    'choice-status не получает «Открыто преимущество: <label>.» условно по newFlagLabels'
   );
   assert.equal(
-    (makeChoice.match(/получен флаг:/gi) || []).length,
+    (makeChoice.match(/открыто преимущество:/gi) || []).length,
     2,
-    'фразы про флаг должны быть только в двух условных циклах'
+    'фразы про открытое преимущество должны быть только в двух условных циклах'
   );
   assert.ok(
     makeChoice.indexOf('newFlagLabels') < makeChoice.indexOf("byId('reveal-deltas')"),
@@ -2217,7 +2217,7 @@ const R210_RNT_COST_PLACES = [
   { round: 8, index: 1, title: 'Просить больше денег в своей компании' },
   { round: 8, index: 3, title: 'Уйти в другую компанию' },
   { round: 9, index: 2, title: 'Решить проблему вручную' },
-  { round: 9, index: 3, title: 'Перенастроить ИИ-инструменты' },
+  { round: 9, index: 3, title: 'Перенастроить AI-инструменты' },
   { round: 10, index: 2, title: 'Выйти в лиды' },
   { round: 10, index: 3, title: 'Внутренний консультант-эксперт' },
   { round: 10, index: 4, title: 'Запустить свой продукт' }
@@ -2433,7 +2433,7 @@ test('QA 2.1.0 (AC-51): applyChoice — rntCost при выполнении и �
 
 test('QA 2.1.0 (AC-51, AC-53): R9 v4 доступен без ai_tools; adap >= 7 — полный эффект, иначе fallback и rnt +2', () => {
   const option = logic.ROUNDS[8].options[3];
-  assert.equal(option.text, 'Перенастроить ИИ-инструменты');
+  assert.equal(option.text, 'Перенастроить AI-инструменты');
   assert.equal(option.reaction, 'action');
   assert.equal(option.rntCost, 1);
   assert.equal(option.requiresFlag, undefined, 'R9 v4 больше не замок по ai_tools');
@@ -2607,7 +2607,7 @@ test('QA 2.1.0 (AC-54, S36): тексты об избегании и смелы�
 const HUD_STAT_LABELS = {
   exp: { abbr: 'Экспертиза', title: 'Экспертиза' },
   adap: { abbr: 'Адаптивность', title: 'Адаптивность' },
-  res: { abbr: 'Ресурс', title: 'Ресурс развития' }
+  res: { abbr: 'Ресурс', title: 'Ресурс' }
 };
 
 function miniStatBlock(html, key) {
@@ -3132,4 +3132,120 @@ test('QA 2.2.0: проверки ловят поломку — мутации р
     false,
     'не ловится пропажа сброса band в restart'
   );
+});
+
+
+/* ---------- Версия 2.2.1: прямой пакет правок текстов и UX ---------- */
+
+test('QA 2.2.1: первый раунд — инфинитив, замок ai_tools ссылается на «Освоить AI-инструменты»', () => {
+  assert.deepEqual(
+    logic.ROUNDS[0].options.map((option) => option.text),
+    [
+      'Проигнорировать изменения',
+      'Освоить AI-инструменты',
+      'Взять более сложные задачи',
+      'Стать наставником команды'
+    ],
+    'тексты вариантов раунда 1'
+  );
+  assert.equal(
+    logic.FLAGS.ai_tools.lockText,
+    'Нужно в раунде 1 выбрать «Освоить AI-инструменты».',
+    'замок ai_tools ссылается на старую формулировку'
+  );
+  assert.equal(/Освою|Проигнорирую/.test(DATA), false, 'старые формы 1-го лица остались в data.js');
+});
+
+test('QA 2.2.1: раунд 9 на «AI», в цитате раунда 2 одно «бы»', () => {
+  const r9 = logic.ROUNDS[8];
+  assert.equal(r9.options[0].text, 'Тоже свалить всё на сроки и AI');
+  assert.equal(r9.options[3].text, 'Перенастроить AI-инструменты');
+  logic.ROUNDS.forEach((round) => {
+    round.options.forEach((option, index) => {
+      assert.equal(/ИИ/.test(option.text), false, `${round.id}[${index}]: «ИИ» в тексте варианта`);
+      assert.equal(/ИИ/.test(option.quote), false, `${round.id}[${index}]: «ИИ» в цитате`);
+    });
+  });
+  const r2quote = logic.ROUNDS[1].options[0].quote;
+  assert.equal(r2quote, 'Ладно, о повышении забуду — теперь бы удержаться');
+  assert.equal(
+    r2quote.split(/\s+/).filter((word) => word === 'бы').length,
+    1,
+    'в цитате R2 должно остаться одно «бы»'
+  );
+});
+
+test('QA 2.2.1: цитаты раундов 4–10 — прямая речь от первого лица в кавычках UI', () => {
+  const firstPersonPattern = new RegExp(
+    '(^|[^А-Яа-яЁё])(' +
+      [
+        'я', 'меня', 'мне', 'мы', 'нас', 'нам', 'свой', 'свои', 'свою', 'своё',
+        'сделаю', 'возьму', 'соберу', 'покажу', 'продавлю', 'останусь', 'буду',
+        'пойду', 'стану', 'перейду', 'перенастрою', 'передам', 'сфокусируюсь',
+        'притворяюсь', 'пересмотрю', 'затащу', 'дайте', 'давайте', 'воссоздам',
+        'запускаю', 'планирую', 'могу', 'вывезу', 'освобожу', 'хочу'
+      ].join('|') +
+      ')([^А-Яа-яЁё]|$)',
+    'i'
+  );
+
+  logic.ROUNDS.slice(3).forEach((round) => {
+    round.options.forEach((option, index) => {
+      const where = `${round.id}[${index}]`;
+      assert.ok(option.quote.trim().length > 0, `${where}: пустая цитата`);
+      assert.match(option.quote, firstPersonPattern, `${where}: цитата без прямой речи от первого лица`);
+    });
+  });
+
+  const quoteWrap = "'\\u00AB' + option.quote + '\\u00BB'";
+  assert.equal(
+    UI.split(quoteWrap).length - 1,
+    2,
+    'UI должен оборачивать option.quote в «…» в карточке и в раскрытии'
+  );
+});
+
+test('QA 2.2.1: «открыто преимущество» вместо «получен флаг»', () => {
+  assert.equal(/получен флаг/i.test(UI), false, 'старая формулировка осталась в ui.js');
+  assert.ok(UI.includes("'открыто преимущество: ' + label"), 'нет фразы в reveal-deltas');
+  assert.ok(UI.includes("' Открыто преимущество: ' + label + '.'"), 'нет фразы в choice-status');
+});
+
+test('QA 2.2.1: единое название третьего навыка — «Ресурс»', () => {
+  assert.equal(logic.LABELS.res, 'Ресурс');
+  const results = logic.getResults({ ...logic.createGame('copywriter'), finished: true });
+  assert.deepEqual(results.map((item) => item.label), ['Экспертиза', 'Адаптивность', 'Ресурс']);
+  assert.equal(logic.SUPPORT_LINKS.res.goal, 'ресурс');
+  assert.equal(
+    logic.SUPPORT_LINKS.res.note,
+    'Каталог бесплатных курсов: выберите направление, чтобы подтянуть ресурс.'
+  );
+  assert.ok(HTML.includes('<span class="stat__label">ресурс</span>'), 'подпись на интро не «ресурс»');
+  assert.ok(HTML.includes('<abbr title="Ресурс">Ресурс</abbr>'), 'подпись HUD не «Ресурс»');
+  assert.equal(
+    /Ресурс развития|ресурс развития/.test(DATA + LOGIC + HTML),
+    false,
+    'старое название «Ресурс развития» осталось в данных, логике или разметке'
+  );
+});
+
+test('QA 2.2.1: «Назад» сохраняет выбор роли, restart сбрасывает', () => {
+  const backFn = sliceBetween(UI, "byId('btn-back').addEventListener('click', function () {", '});');
+  assert.equal(/resetRoleSelection/.test(backFn), false, 'btn-back не должен сбрасывать выбор роли');
+  assert.ok(/showScreen\('screen-start'/.test(backFn), 'btn-back не возвращает на стартовый экран');
+  assert.ok(
+    backFn.includes("document.body.dataset.band = 'calm';"),
+    'btn-back не сбрасывает data-band на calm'
+  );
+
+  const restartFn = sliceBetween(UI, 'function restart()', 'function bind()');
+  assert.ok(/resetRoleSelection\(\)/.test(restartFn), 'restart должен сбрасывать выбор роли');
+
+  const selectRoleFn = sliceBetween(UI, 'function selectRole(roleId)', 'function resetRoleSelection()');
+  assert.ok(/selectedRoleId = roleId/.test(selectRoleFn), 'selectRole не запоминает роль');
+  assert.ok(
+    /setAttribute\('aria-pressed', String\(button\.dataset\.roleId === roleId\)\)/.test(selectRoleFn),
+    'selectRole не выставляет aria-pressed'
+  );
+  assert.ok(/byId\('btn-to-intro'\)\.disabled = false/.test(selectRoleFn), 'selectRole не включает «Продолжить»');
 });

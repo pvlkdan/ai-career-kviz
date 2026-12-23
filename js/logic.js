@@ -41,7 +41,7 @@
   var LABELS = {
     exp: 'Экспертиза',
     adap: 'Адаптивность',
-    res: 'Ресурс развития'
+    res: 'Ресурс'
   };
   var REQUIRES_KEYS = ['exp', 'adap', 'res', 'maxRnt', 'flag'];
   var MIN_STAT = 0;

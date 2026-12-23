@@ -61,7 +61,7 @@ const SOFT_CONDITIONS = [
     roundId: 'team-sabotage',
     optionIndex: 2,
     requires: { res: 6 },
-    requirement: 'Нужно: Ресурс развития 6+',
+    requirement: 'Нужно: Ресурс 6+',
     fallback: { exp: 1, adap: -1, res: 0 }
   },
   {
@@ -82,7 +82,7 @@ const SOFT_CONDITIONS = [
     roundId: 'infonoise-fatigue',
     optionIndex: 2,
     requires: { res: 7 },
-    requirement: 'Нужно: Ресурс развития 7+',
+    requirement: 'Нужно: Ресурс 7+',
     fallback: { exp: -1, adap: 0, res: 2 }
   },
   {
@@ -117,7 +117,7 @@ const SOFT_CONDITIONS = [
     roundId: 'horizon-2-3-years',
     optionIndex: 2,
     requires: { res: 8 },
-    requirement: 'Нужно: Ресурс развития 8+',
+    requirement: 'Нужно: Ресурс 8+',
     fallback: { exp: -1, adap: 0, res: 2 }
   },
   {
@@ -755,7 +755,7 @@ test('getResults считает дельту от старта роли', () => 
 
   assert.equal(results.length, 3);
   assert.deepEqual(results.map((item) => item.key), ['exp', 'adap', 'res']);
-  assert.deepEqual(results.map((item) => item.label), ['Экспертиза', 'Адаптивность', 'Ресурс развития']);
+  assert.deepEqual(results.map((item) => item.label), ['Экспертиза', 'Адаптивность', 'Ресурс']);
   assert.deepEqual(results.map((item) => item.value), [9, 1, 3]);
   assert.deepEqual(results.map((item) => item.delta), [3, -1, 0]);
   assert.equal(results[0].verdict, 'Крепкий середняк, но через год пересмотрите ситуацию');
@@ -1520,7 +1520,7 @@ test('getAvailableOptions в R10: барьер v3 и замок/барьер v5'
   assert.equal(noFlag[2].locked, true);
   assert.equal(noFlag[2].lockReason, logic.CONDITION_TEXTS.barrierLock);
   assert.equal(noFlag[2].degraded, false);
-  assert.equal(noFlag[2].requirement, 'Нужно: Ресурс развития 8+');
+  assert.equal(noFlag[2].requirement, 'Нужно: Ресурс 8+');
   assert.equal(noFlag[4].locked, true);
   assert.equal(noFlag[4].lockReason, logic.FLAGS.market_leap.lockText);
 

@@ -489,7 +489,7 @@
             revealParts.push('состояние: ' + logic.rntLabel(after).toLowerCase());
         }
         newFlagLabels.forEach(function (label) {
-            revealParts.push('получен флаг: ' + label);
+            revealParts.push('открыто преимущество: ' + label);
         });
         byId('reveal-deltas').textContent = revealParts.length
             ? revealParts.join(', ')
@@ -501,7 +501,7 @@
             statusText += ' Состояние: ' + logic.rntLabel(after) + '.';
         }
         newFlagLabels.forEach(function (label) {
-            statusText += ' Получен флаг: ' + label + '.';
+            statusText += ' Открыто преимущество: ' + label + '.';
         });
         byId('choice-status').textContent = statusText;
         byId('btn-next').textContent = state.finished ? 'К итогам' : 'Следующий раунд';
@@ -746,7 +746,6 @@
         byId('btn-to-intro').addEventListener('click', showIntro);
         byId('btn-back').addEventListener('click', function () {
             document.body.dataset.band = 'calm';
-            resetRoleSelection();
             showScreen('screen-start', 'screen-title');
         });
         byId('btn-start').addEventListener('click', startGame);
