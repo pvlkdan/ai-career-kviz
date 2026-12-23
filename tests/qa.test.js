@@ -2601,3 +2601,531 @@ test('QA 2.1.0 (AC-54, S36): тексты об избегании и смелы�
     assert.equal(UI.includes(legacy), false, `ui.js содержит старое «${legacy}»`);
   });
 });
+
+/* ---------- Версия 2.2.0: дизайн (HUD, нативные шкалы, атмосфера) ---------- */
+
+const HUD_STAT_LABELS = {
+  exp: { abbr: 'Экспертиза', title: 'Экспертиза' },
+  adap: { abbr: 'Адаптивность', title: 'Адаптивность' },
+  res: { abbr: 'Ресурс', title: 'Ресурс развития' }
+};
+
+function miniStatBlock(html, key) {
+  return sliceBetween(html, '<div class="mini-stat" id="stat-' + key + '">', '</div>');
+}
+
+function parseProgressTag(tag) {
+  const attrs = {};
+  const regex = /([a-z][a-z-]*)="([^"]*)"/g;
+  let match = regex.exec(tag);
+  while (match) {
+    attrs[match[1]] = match[2];
+    match = regex.exec(tag);
+  }
+  return attrs;
+}
+
+function progressTagsIn(html, key) {
+  const block = miniStatBlock(html, key);
+  return { block, tags: block.match(/<progress\b[^>]*>/g) || [] };
+}
+
+function statBarsReady(html, key) {
+  const { tags } = progressTagsIn(html, key);
+  if (tags.length !== 1) {
+    return false;
+  }
+  const attrs = parseProgressTag(tags[0]);
+  return attrs.class === 'mini-stat__bar' &&
+    attrs.id === 'bar-' + key &&
+    attrs.max === String(logic.MAX_STAT) &&
+    attrs.value === '0' &&
+    attrs['aria-hidden'] === 'true';
+}
+
+function hudBlock(html) {
+  return sliceBetween(html, '<div class="round-hud">', '<p class="status" id="choice-status"');
+}
+
+test('QA 2.2.0: разметка HUD — .round-hud, три нативных progress и полные подписи', () => {
+  assert.equal((HTML.match(/class="round-hud"/g) || []).length, 1, 'должен быть ровно один .round-hud');
+  const hud = hudBlock(HTML);
+  assert.ok(/<dl class="mini-stats"/.test(hud), 'в .round-hud нет dl.mini-stats');
+  assert.ok(/id="tension-badge"/.test(hud), 'в .round-hud нет бейджа состояния');
+  assert.equal(/\sstyle=/.test(hud), false, 'в .round-hud появился inline style');
+  assert.equal((hud.match(/<progress\b/g) || []).length, 3, 'в HUD должно быть три progress');
+  assert.equal(
+    /<progress(?![^>]*aria-hidden="true")/.test(hud),
+    false,
+    'у каждой шкалы HUD должен быть aria-hidden="true"'
+  );
+
+  logic.KEYS.forEach((key) => {
+    const expected = HUD_STAT_LABELS[key];
+    const { block, tags } = progressTagsIn(HTML, key);
+    assert.equal(tags.length, 1, `stat-${key}: должен быть ровно один progress`);
+
+    const attrs = parseProgressTag(tags[0]);
+    assert.equal(attrs.class, 'mini-stat__bar', `stat-${key}: класс шкалы`);
+    assert.equal(attrs.id, 'bar-' + key, `stat-${key}: id шкалы`);
+    assert.equal(attrs.max, '15', `stat-${key}: max шкалы`);
+    assert.equal(attrs.max, String(logic.MAX_STAT), `stat-${key}: max должен совпадать с MAX_STAT`);
+    assert.equal(attrs.value, '0', `stat-${key}: начальное value шкалы`);
+    assert.equal(attrs['aria-hidden'], 'true', `stat-${key}: шкала должна быть скрыта от скринридера`);
+    assert.equal(/\sstyle=/.test(tags[0]), false, `stat-${key}: inline style на progress`);
+
+    assert.ok(block.includes('<dd id="current-' + key + '">'), `stat-${key}: нет dd значения`);
+    assert.ok(
+      block.indexOf('</dd>') < block.indexOf('<progress'),
+      `stat-${key}: шкала должна идти после значения`
+    );
+
+    const abbr = block.match(/<abbr title="([^"]*)">([^<]*)<\/abbr>/);
+    assert.ok(abbr, `stat-${key}: нет abbr с title`);
+    assert.equal(abbr[1], expected.title, `stat-${key}: title у abbr`);
+    assert.equal(abbr[2], expected.abbr, `stat-${key}: текст abbr`);
+    assert.equal(/\./.test(abbr[2]), false, `stat-${key}: сокращение с точкой в подписи (${abbr[2]})`);
+    assert.equal(
+      abbr[2].replace(expected.abbr, '').length,
+      0,
+      `stat-${key}: лишние символы в подписи (${abbr[2]})`
+    );
+  });
+});
+
+test('QA 2.2.0: бейдж состояния внутри .round-hud, но вне <dl> и после него', () => {
+  const hud = hudBlock(HTML);
+  const dlMatch = hud.match(/<dl[^>]*class="[^"]*mini-stats[^"]*"[^>]*>[\s\S]*?<\/dl>/);
+  assert.ok(dlMatch, 'в .round-hud нет dl.mini-stats');
+  assert.equal(/tension-badge/.test(dlMatch[0]), false, 'бейдж остался внутри dl.mini-stats');
+
+  const dlEnd = dlMatch.index + dlMatch[0].length;
+  const badgeTag = hud.match(/<p\b[^>]*id="tension-badge"[^>]*>/);
+  assert.ok(badgeTag, 'нет тега бейджа');
+  const badgeStart = badgeTag.index;
+  const badgeIndex = hud.indexOf('id="tension-badge"');
+  assert.ok(badgeStart > dlEnd, 'бейдж должен быть после закрывающего </dl>');
+  assert.equal(
+    /[^\s]/.test(hud.slice(dlEnd, badgeStart)),
+    false,
+    'между </dl> и бейджем есть посторонний контент'
+  );
+  assert.ok(/data-band="calm"/.test(badgeTag[0]), 'начальный data-band бейджа не calm');
+  assert.equal(/\sstyle=/.test(badgeTag[0]), false, 'inline style на бейдже');
+  assert.ok(/id="tension-level"/.test(hud.slice(badgeIndex)), 'подпись уровня не в блоке бейджа');
+
+  const beforeDl = hud.slice(0, dlMatch.index).replace('<div class="round-hud">', '');
+  assert.equal(/[^\s]/.test(beforeDl), false, 'dl.mini-stats должна быть первым элементом .round-hud');
+});
+
+test('QA 2.2.0: updateTensionBadge ставит data-band на body, updateStatBars — нативные шкалы', () => {
+  const tensionFn = sliceBetween(UI, 'function updateTensionBadge(', 'function updateStatBars(');
+  assert.ok(
+    /function updateTensionBadge\(currentState\) \{\s*document\.body\.dataset\.band = logic\.rntBand\(currentState\);/.test(tensionFn),
+    'updateTensionBadge не первой строкой ставит document.body.dataset.band = logic.rntBand(currentState)'
+  );
+  assert.ok(
+    /paintTensionBadge\('tension-badge', 'tension-level', currentState\)/.test(tensionFn),
+    'updateTensionBadge не обновляет бейдж раунда'
+  );
+  assert.ok(
+    /paintTensionBadge\('intro-tension', 'intro-tension-level', currentState\)/.test(tensionFn),
+    'updateTensionBadge не обновляет бейдж интро'
+  );
+
+  const barsFn = sliceBetween(UI, 'function updateStatBars(', 'function renderRound(');
+  assert.ok(
+    /function updateStatBars\(currentState\) \{\s*KEYS\.forEach\(function \(key\) \{/.test(barsFn),
+    'updateStatBars не обходит KEYS'
+  );
+  assert.ok(/var bar = byId\('bar-' \+ key\);/.test(barsFn), "шкала берётся не через byId('bar-' + key)");
+  assert.ok(/if \(bar\) \{/.test(barsFn), 'нет защиты if (bar) от отсутствующей шкалы');
+  assert.ok(/bar\.max = logic\.MAX_STAT;/.test(barsFn), 'bar.max не берётся из logic.MAX_STAT');
+  assert.ok(/bar\.value = currentState\[key\];/.test(barsFn), 'bar.value не берётся из currentState[key]');
+  assert.ok(barsFn.indexOf('bar.max') < barsFn.indexOf('bar.value'), 'max должен ставиться раньше value');
+  assert.equal(/\b15\b/.test(barsFn), false, 'в updateStatBars захардкожено 15');
+  assert.equal(/\.style\./.test(barsFn), false, 'updateStatBars пишет в element.style');
+});
+
+test('QA 2.2.0: renderRound и makeChoice вызывают updateStatBars в нужном порядке', () => {
+  const render = sliceBetween(UI, 'function renderRound()', 'function describeApplied(');
+  assert.ok(
+    /updateTensionBadge\(state\);\s*updateStatBars\(state\);/.test(render),
+    'в renderRound updateStatBars(state) не идёт сразу после updateTensionBadge(state)'
+  );
+  assert.equal(
+    (render.match(/updateStatBars\(/g) || []).length,
+    1,
+    'updateStatBars вызывается в renderRound не один раз'
+  );
+  assert.ok(
+    render.indexOf('updateTensionBadge(state)') < render.indexOf('updateStatBars(state)'),
+    'в renderRound бейдж должен обновляться раньше шкал'
+  );
+
+  const makeChoice = sliceBetween(UI, 'function makeChoice(', 'function nextStep(');
+  assert.ok(
+    /animateStats\(before, after\);\s*updateStatBars\(after\);/.test(makeChoice),
+    'в makeChoice updateStatBars(after) не идёт сразу после animateStats(before, after)'
+  );
+  assert.equal(
+    (makeChoice.match(/updateStatBars\(/g) || []).length,
+    1,
+    'updateStatBars вызывается в makeChoice не один раз'
+  );
+  assert.ok(
+    makeChoice.indexOf('updateTensionBadge(after)') > -1 &&
+      makeChoice.indexOf('updateTensionBadge(after)') < makeChoice.indexOf('updateStatBars(after)'),
+    'в makeChoice бейдж должен обновляться раньше шкал'
+  );
+  assert.equal(
+    (UI.match(/updateStatBars\(/g) || []).length,
+    3,
+    'ожидались ровно 3 упоминания updateStatBars: определение и два вызова'
+  );
+});
+
+test('QA 2.2.0: restart и btn-back сбрасывают data-band на calm', () => {
+  const restartFn = sliceBetween(UI, 'function restart()', 'function bind()');
+  assert.ok(
+    restartFn.includes("document.body.dataset.band = 'calm';"),
+    'restart не сбрасывает document.body.dataset.band'
+  );
+  assert.ok(/showScreen\('screen-start'/.test(restartFn), 'restart не возвращает на стартовый экран');
+
+  const backFn = sliceBetween(UI, "byId('btn-back').addEventListener('click', function () {", '});');
+  assert.ok(
+    backFn.includes("document.body.dataset.band = 'calm';"),
+    'обработчик btn-back не сбрасывает document.body.dataset.band'
+  );
+  assert.ok(/showScreen\('screen-start'/.test(backFn), 'btn-back не возвращает на стартовый экран');
+
+  assert.equal(
+    (UI.match(/document\.body\.dataset\.band = 'calm';/g) || []).length,
+    2,
+    'сброс data-band на calm должен быть ровно в двух местах (restart и btn-back)'
+  );
+});
+
+test('QA 2.2.0: плашки карточки собраны в option-card__footer, aria-describedby сохранён', () => {
+  const render = sliceBetween(UI, 'function renderRound()', 'function describeApplied(');
+  assert.ok(
+    /var footer = document\.createElement\('span'\);\s*footer\.className = 'option-card__footer';/.test(render),
+    'footer создаётся не как span.option-card__footer'
+  );
+  ['requirement', 'hint', 'lock'].forEach((name) => {
+    assert.ok(
+      new RegExp('footer\\.appendChild\\(' + name + '\\)').test(render),
+      `${name} не добавляется в footer`
+    );
+    assert.equal(
+      new RegExp('card\\.appendChild\\(' + name + '\\)').test(render),
+      false,
+      `${name} добавляется напрямую в card`
+    );
+  });
+  assert.ok(
+    /if \(footer\.childNodes\.length\) \{\s*card\.appendChild\(footer\);\s*\}/.test(render),
+    'footer не добавляется в card только при наличии плашек'
+  );
+  assert.ok(
+    render.indexOf('footer.appendChild(requirement)') > -1 &&
+      render.indexOf('footer.appendChild(requirement)') < render.indexOf('footer.appendChild(hint)') &&
+      render.indexOf('footer.appendChild(hint)') < render.indexOf('footer.appendChild(lock)'),
+    'порядок плашек в footer нарушен: requirement → hint → lock'
+  );
+
+  assert.ok(/describedBy\.push\(requirement\.id\)/.test(render), 'requirement.id не попадает в aria-describedby');
+  assert.ok(/describedBy\.push\(hint\.id\)/.test(render), 'hint.id не попадает в aria-describedby');
+  assert.ok(/describedBy\.push\(lock\.id\)/.test(render), 'lock.id не попадает в aria-describedby');
+  assert.ok(
+    /card\.setAttribute\('aria-describedby', describedBy\.join\(' '\)\)/.test(render),
+    'aria-describedby потерян при переносе плашек в footer'
+  );
+  assert.ok(
+    render.indexOf("card.setAttribute('aria-describedby'") > render.indexOf('describedBy.push(lock.id)'),
+    'aria-describedby ставится до сбора всех id'
+  );
+  assert.ok(
+    render.indexOf('card.appendChild(footer)') < render.indexOf('describedBy.length'),
+    'footer должен добавляться до установки aria-describedby'
+  );
+});
+
+test('QA 2.2.0: CSS атмосферы, HUD и медиа-запроса 640px', () => {
+  ['tension', 'overload'].forEach((band) => {
+    const selector = 'body[data-band="' + band + '"]';
+    assert.ok(CSS_RULES.has(selector), `нет правила ${selector}`);
+    ['--atmo-bg', '--atmo-glow', '--atmo-border', '--atmo-shadow'].forEach((prop) => {
+      assert.ok(CSS_RULES.get(selector)[prop], `${selector}: нет ${prop}`);
+    });
+  });
+
+  const bodyRule = CSS_RULES.get('body');
+  assert.ok(bodyRule, 'нет правила body');
+  ['--atmo-bg', '--atmo-glow', '--atmo-border', '--atmo-shadow'].forEach((prop) => {
+    assert.ok(bodyRule[prop], `body: нет ${prop}`);
+  });
+  assert.equal(bodyRule['background-color'], 'var(--atmo-bg)', 'body: background-color не из --atmo-bg');
+  assert.equal(bodyRule['background-image'], 'var(--atmo-glow)', 'body: background-image не из --atmo-glow');
+
+  const screenRule = CSS_RULES.get('.screen') || {};
+  assert.ok(screenRule.border, '.screen: нет border');
+  assert.ok(screenRule['box-shadow'], '.screen: нет box-shadow');
+
+  const hudRule = CSS_RULES.get('.round-hud') || {};
+  assert.ok(hudRule.display, '.round-hud: нет display');
+  assert.ok(CSS_RULES.has('.round-hud .mini-stats'), 'нет правила .round-hud .mini-stats');
+  const hudStat = CSS_RULES.get('.round-hud .mini-stat');
+  assert.ok(hudStat, 'нет правила .round-hud .mini-stat');
+  assert.equal(hudStat.position, undefined, '.round-hud .mini-stat снова задаёт position (нужен был для ::after)');
+  assert.equal(
+    hudStat['padding-bottom'],
+    undefined,
+    '.round-hud .mini-stat снова резервирует padding-bottom под старый ::after'
+  );
+
+  assert.equal(/--pct/.test(CSS), false, 'в CSS остался старый --pct');
+  assert.equal(/\.mini-stat[^{}]*::after/.test(CSS), false, 'в CSS остался ::after у .mini-stat');
+  assert.equal(CSS_RULES.has('.round-hud .mini-stat::after'), false, 'в CSS есть .round-hud .mini-stat::after');
+
+  ['calm', 'tension', 'overload'].forEach((band) => {
+    assert.ok(
+      CSS_RULES.has('.round-hud .tension-badge[data-band="' + band + '"]'),
+      `нет правила .round-hud .tension-badge[data-band="${band}"]`
+    );
+  });
+
+  const mediaStart = CSS.lastIndexOf('@media (max-width: 640px)');
+  assert.ok(mediaStart > -1, 'нет медиа-запроса 640px для HUD');
+  const media = CSS.slice(mediaStart);
+  assert.ok(/\.round-hud/.test(media), 'в медиа-запросе 640px нет .round-hud');
+});
+
+test('QA 2.2.0: CSS нативных шкал, флеша и карточек — обязательные правила', () => {
+  const bar = CSS_RULES.get('.mini-stat__bar');
+  assert.ok(bar, 'нет правила .mini-stat__bar');
+  assert.ok(bar.height, '.mini-stat__bar: нет height');
+  assert.ok(bar.background, '.mini-stat__bar: нет background трека');
+
+  ['::-webkit-progress-bar', '::-webkit-progress-value', '::-moz-progress-bar'].forEach((pseudo) => {
+    const rule = CSS_RULES.get('.mini-stat__bar' + pseudo);
+    assert.ok(rule, `нет правила .mini-stat__bar${pseudo}`);
+    assert.ok(rule.background, `.mini-stat__bar${pseudo}: нет background`);
+  });
+
+  const valueColor = cssColor('.mini-stat__bar::-webkit-progress-value', 'background');
+  const trackColor = cssColor('.mini-stat__bar', 'background');
+  assert.equal(
+    cssColor('.mini-stat__bar::-moz-progress-bar', 'background'),
+    valueColor,
+    'Firefox и WebKit получают разный цвет заполнения шкалы'
+  );
+  const fillRatio = contrast(valueColor, trackColor);
+  assert.ok(
+    fillRatio >= 3,
+    `заполнение шкалы на треке ниже 3:1 (${valueColor} на ${trackColor}): ${fillRatio.toFixed(2)}:1`
+  );
+
+  ['is-up', 'is-down', 'is-flat'].forEach((state) => {
+    assert.ok(
+      CSS_RULES.has('.round-hud .mini-stat.' + state),
+      `нет правила .round-hud .mini-stat.${state} (флеш перебит базовым .round-hud .mini-stat)`
+    );
+  });
+
+  const card = CSS_RULES.get('.option-card') || {};
+  assert.ok(card.background && card.color, '.option-card: нет background/color');
+  assert.ok(CSS_RULES.has('.option-card:hover:not(.is-locked)'), 'нет правила .option-card:hover:not(.is-locked)');
+
+  const footer = CSS_RULES.get('.option-card__footer');
+  assert.ok(footer, 'нет правила .option-card__footer');
+  assert.equal(footer.display, 'flex', '.option-card__footer не flex-колонка');
+
+  const requirement = CSS_RULES.get('.option-card__requirement');
+  assert.ok(requirement, 'нет правила .option-card__requirement');
+  assert.ok(requirement.background, '.option-card__requirement без светлого фона');
+
+  ['c-gray', 'c-blue', 'c-cyan', 'c-pink', 'c-sand'].forEach((cls) => {
+    const rule = CSS_RULES.get('.' + cls) || {};
+    assert.ok(rule.background, `.${cls}: нет фона`);
+    assert.ok(rule['border-top-color'], `.${cls}: нет border-top-color`);
+  });
+
+  const pilot = CSS_RULES.get('.option-card--pilot');
+  assert.ok(pilot, 'нет правила .option-card--pilot');
+  assert.ok(pilot['border-top-color'], '.option-card--pilot: нет border-top-color');
+});
+
+test('QA 2.2.0: контраст новых светлых фонов карточек не ниже WCAG AA 4.5:1', () => {
+  const checks = [];
+  const cardClasses = ['c-gray', 'c-blue', 'c-cyan', 'c-pink', 'c-sand'];
+
+  cardClasses.forEach((cls) => {
+    const fg = cssColor('.' + cls, 'color', '.option-card');
+    const bg = cssColor('.' + cls, 'background');
+    assert.notEqual(bg, '#ffffff', `.${cls}: фон должен быть светлым цветным, а не белым`);
+    checks.push([fg, bg, `карточка .${cls}: текст на светлом фоне`]);
+  });
+
+  checks.push([
+    cssColor('.option-card', 'color'),
+    cssColor('.option-card', 'background'),
+    'базовая карточка .option-card'
+  ]);
+  checks.push([
+    cssColor('.option-card__requirement', 'color'),
+    cssColor('.option-card__requirement', 'background'),
+    'требование .option-card__requirement на своём фоне'
+  ]);
+  checks.push([
+    cssColor('.option-card--pilot', 'color', '.option-card'),
+    cssColor('.option-card--pilot', 'background', '.c-sand'),
+    'карточка пилота .option-card--pilot на фоне .c-sand'
+  ]);
+
+  checks.forEach(([fg, bg, label]) => {
+    const ratio = contrast(fg, bg);
+    assert.ok(ratio >= 4.5, `${label} (${fg} на ${bg}): ${ratio.toFixed(2)}:1 < 4.5:1`);
+  });
+});
+
+test('QA 2.2.0: контраст атмосферы, HUD и флешей не ниже WCAG AA 4.5:1', () => {
+  const textColor = cssColor(':root', '--text');
+  const mutedColor = cssColor(':root', '--muted');
+  const atmoBgs = [];
+
+  [
+    ['body', 'спокойствие (по умолчанию)'],
+    ['body[data-band="tension"]', 'напряжение'],
+    ['body[data-band="overload"]', 'перегруз']
+  ].forEach(([selector, label]) => {
+    const bg = cssColor(selector, '--atmo-bg');
+    atmoBgs.push(bg);
+    const textRatio = contrast(textColor, bg);
+    assert.ok(
+      textRatio >= 4.5,
+      `основной текст на фоне атмосферы «${label}» (${bg}): ${textRatio.toFixed(2)}:1 < 4.5:1`
+    );
+    const mutedRatio = contrast(mutedColor, bg);
+    assert.ok(
+      mutedRatio >= 4.5,
+      `приглушённый текст на фоне атмосферы «${label}» (${bg}): ${mutedRatio.toFixed(2)}:1 < 4.5:1`
+    );
+  });
+  assert.equal(new Set(atmoBgs).size, 3, 'фоны полос атмосферы должны различаться');
+
+  const hudBg = cssColor('.round-hud .mini-stat', 'background');
+  const hudLabel = cssColor('.round-hud .mini-stat dt', 'color', '.mini-stat dt');
+  const labelRatio = contrast(hudLabel, hudBg);
+  assert.ok(labelRatio >= 4.5, `подпись HUD (${hudLabel} на ${hudBg}): ${labelRatio.toFixed(2)}:1 < 4.5:1`);
+  const valueRatio = contrast(textColor, hudBg);
+  assert.ok(valueRatio >= 4.5, `значение HUD (${textColor} на ${hudBg}): ${valueRatio.toFixed(2)}:1 < 4.5:1`);
+
+  [
+    ['.round-hud .mini-stat.is-up', 'рост'],
+    ['.round-hud .mini-stat.is-down', 'падение']
+  ].forEach(([selector, label]) => {
+    const fg = cssColor(selector, 'color');
+    const bg = cssColor(selector, 'background');
+    const ratio = contrast(fg, bg);
+    assert.ok(ratio >= 4.5, `флеш «${label}» (${fg} на ${bg}): ${ratio.toFixed(2)}:1 < 4.5:1`);
+  });
+});
+
+test('QA 2.2.0: смысловые инварианты — max шкал равен MAX_STAT, старт calm, значения в диапазоне', () => {
+  assert.equal(logic.MAX_STAT, 15, 'MAX_STAT изменился — разметка max="15" разойдётся с логикой');
+
+  logic.KEYS.forEach((key) => {
+    const attrs = parseProgressTag(progressTagsIn(HTML, key).tags[0]);
+    assert.equal(attrs.max, String(logic.MAX_STAT), `bar-${key}: max в разметке не равен logic.MAX_STAT`);
+  });
+
+  logic.ROLES.forEach((role) => {
+    const start = logic.createGame(role.id);
+    logic.KEYS.forEach((key) => {
+      assert.ok(Number.isInteger(start[key]), `${role.id}/${key}: стартовое значение не целое`);
+      assert.ok(
+        start[key] >= 0 && start[key] <= logic.MAX_STAT,
+        `${role.id}/${key}: старт ${start[key]} вне 0…${logic.MAX_STAT}`
+      );
+    });
+    assert.equal(
+      logic.rntBand(start),
+      'calm',
+      `${role.id}: старт должен быть calm — иначе сброс band на calm в restart/btn-back расходится с логикой`
+    );
+
+    let state = start;
+    let steps = 0;
+    while (!state.finished) {
+      const statuses = logic.getAvailableOptions(state);
+      const open = statuses.find((item) => !item.locked);
+      assert.ok(open, `${role.id}, раунд ${state.round + 1}: нет доступного варианта`);
+      state = logic.applyChoice(state, open.index);
+      steps += 1;
+      logic.KEYS.forEach((key) => {
+        assert.ok(
+          Number.isInteger(state[key]) && state[key] >= 0 && state[key] <= logic.MAX_STAT,
+          `${role.id}, шаг ${steps}/${key}: значение ${state[key]} вне 0…${logic.MAX_STAT} (шкала progress)`
+        );
+      });
+      assert.ok(steps <= logic.ROUNDS.length, `${role.id}: игра не завершилась за ${logic.ROUNDS.length} раундов`);
+    }
+    assert.equal(steps, logic.ROUNDS.length, `${role.id}: число шагов должно равняться числу раундов`);
+  });
+
+  ['calm', 'tension', 'overload'].forEach((band) => {
+    assert.ok(
+      logic.RNT_BANDS.some((item) => item.id === band),
+      `полоса ${band} для body[data-band] отсутствует в RNT_BANDS`
+    );
+  });
+});
+
+test('QA 2.2.0: проверки ловят поломку — мутации разметки, вызовов и сброса band', () => {
+  const barsOk = (html) => logic.KEYS.every((key) => statBarsReady(html, key));
+  assert.equal(barsOk(HTML), true, 'исходная разметка не проходит проверку шкал');
+  assert.equal(
+    barsOk(HTML.replace('id="bar-adap" max="15" value="0"', 'id="bar-adap" max="15" value="7"')),
+    false,
+    'не ловится ненулевое начальное value шкалы'
+  );
+  assert.equal(
+    barsOk(HTML.replace('id="bar-res" max="15" value="0"', 'id="bar-res" max="10" value="0"')),
+    false,
+    'не ловится неверный max шкалы'
+  );
+  assert.equal(
+    barsOk(HTML.replace('id="bar-exp" max="15" value="0" aria-hidden="true"', 'id="bar-exp" max="15" value="0"')),
+    false,
+    'не ловится пропажа aria-hidden у шкалы'
+  );
+
+  const render = sliceBetween(UI, 'function renderRound()', 'function describeApplied(');
+  const renderOk = (src) => /updateTensionBadge\(state\);\s*updateStatBars\(state\);/.test(src);
+  assert.equal(renderOk(render), true, 'исходный renderRound не проходит проверку вызова шкал');
+  assert.equal(
+    renderOk(render.replace('updateStatBars(state);', '')),
+    false,
+    'не ловится удаление вызова updateStatBars в renderRound'
+  );
+
+  const makeChoice = sliceBetween(UI, 'function makeChoice(', 'function nextStep(');
+  const choiceOk = (src) => /animateStats\(before, after\);\s*updateStatBars\(after\);/.test(src);
+  assert.equal(choiceOk(makeChoice), true, 'исходный makeChoice не проходит проверку вызова шкал');
+  assert.equal(
+    choiceOk(makeChoice.replace('updateStatBars(after);', '')),
+    false,
+    'не ловится удаление вызова updateStatBars в makeChoice'
+  );
+
+  const restartFn = sliceBetween(UI, 'function restart()', 'function bind()');
+  const bandResetOk = (src) => src.includes("document.body.dataset.band = 'calm';");
+  assert.equal(bandResetOk(restartFn), true, 'исходный restart не проходит проверку сброса band');
+  assert.equal(
+    bandResetOk(restartFn.replace("document.body.dataset.band = 'calm';", '')),
+    false,
+    'не ловится пропажа сброса band в restart'
+  );
+});
