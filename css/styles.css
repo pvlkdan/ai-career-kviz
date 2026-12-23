@@ -904,6 +904,11 @@ body[data-band="overload"] {
 
 /* Мини-шкалы статов на нативном <progress> (без element.style) */
 
+.round-hud .mini-stat .mini-stat__bar-cell {
+    margin: 0;
+    width: 100%;
+}
+
 .mini-stat__bar {
     width: 100%;
     height: 4px;

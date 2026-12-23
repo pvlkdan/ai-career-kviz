@@ -2679,6 +2679,10 @@ test('QA 2.2.0: разметка HUD — .round-hud, три нативных pro
       block.indexOf('</dd>') < block.indexOf('<progress'),
       `stat-${key}: шкала должна идти после значения`
     );
+    assert.ok(
+      /<dd[^>]*>\s*<progress\b/.test(block),
+      `stat-${key}: шкала должна лежать внутри <dd> (валидный content model dl)`
+    );
 
     const abbr = block.match(/<abbr title="([^"]*)">([^<]*)<\/abbr>/);
     assert.ok(abbr, `stat-${key}: нет abbr с title`);
