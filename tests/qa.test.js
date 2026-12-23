@@ -521,7 +521,7 @@ test('QA 1.3.0: FLAGS заполнены, CONDITION_TEXTS без термина 
     });
   });
 
-  const textKeys = ['barrierLock', 'requirementPrefix', 'conjunction', 'degradedHint', 'degradedApplied'];
+  const textKeys = ['barrierLock', 'requirementPrefix', 'conjunction', 'listSeparator', 'degradedHint', 'degradedApplied'];
   textKeys.forEach((key) => {
     const value = logic.CONDITION_TEXTS[key];
     assert.equal(typeof value, 'string', `CONDITION_TEXTS.${key} не строка`);
@@ -1710,7 +1710,7 @@ test('QA 2.0: тексты требований всех мягких услов
   const r7v4Req = logic.getCheckInfo(logic.ROUNDS[6].options[3], r7v4State).requirement;
   assert.equal(
     r7v4Req,
-    'Нужно: Адаптивность 7+ и отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
+    'Нужно: Адаптивность 7+, отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
     'R7 v4 (options[3]): текст условия 2.1.0'
   );
   assert.ok(r7v4Req.includes('отсутствие «Перегруза»'), `R7 v4: нет текста полосы maxRnt 3: ${r7v4Req}`);

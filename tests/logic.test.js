@@ -89,7 +89,7 @@ const SOFT_CONDITIONS = [
     roundId: 'infonoise-fatigue',
     optionIndex: 3,
     requires: { flag: 'ai_tools', maxRnt: 3, adap: 7 },
-    requirement: 'Нужно: Адаптивность 7+ и отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
+    requirement: 'Нужно: Адаптивность 7+, отсутствие «Перегруза» и освоить AI-инструменты в раунде 1',
     fallback: { exp: 0, adap: 1, res: -1 }
   },
   {

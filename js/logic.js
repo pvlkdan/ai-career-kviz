@@ -163,7 +163,14 @@
     if (hasOwn(requires, 'flag')) {
       parts.push(flagData(requires.flag).requirementText);
     }
-    return CONDITION_TEXTS.requirementPrefix + parts.join(CONDITION_TEXTS.conjunction);
+    var joined;
+    if (parts.length <= 2) {
+      joined = parts.join(CONDITION_TEXTS.conjunction);
+    } else {
+      joined = parts.slice(0, -1).join(CONDITION_TEXTS.listSeparator) +
+        CONDITION_TEXTS.conjunction + parts[parts.length - 1];
+    }
+    return CONDITION_TEXTS.requirementPrefix + joined;
   }
 
   /**
