@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://mc.yandex.ru; style-src 'self' file:; img-src 'self' data: https://mc.yandex.ru; connect-src https://mc.yandex.ru wss://mc.yandex.ru; base-uri 'none'; form-action 'none'">
     <title>Карьерная адаптивность — игра-тест на 10 раундов</title>
     <meta name="description" content="Игра-тест: выберите роль, пройдите 10 раундов решений и узнайте, насколько вы готовы к изменениям рынка труда в эпоху AI.">
     <meta name="color-scheme" content="light">
@@ -141,9 +141,13 @@
     <noscript>
         <p class="noscript">Для игры нужен JavaScript: он выключен в браузере.</p>
     </noscript>
+    <noscript>
+        <div class="sr-only"><img src="https://mc.yandex.ru/watch/115331271" alt=""></div>
+    </noscript>
 
     <script src="js/data.js"></script>
     <script src="js/logic.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/metrika.js" defer></script>
 </body>
 </html>

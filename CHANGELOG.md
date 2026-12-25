@@ -2,7 +2,24 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
-## [Невыпущено]
+## [2.3.0] — 2026-12-26
+
+Счётчик Яндекс.Метрики для онлайн-версии на GitHub Pages (ADR-009) и
+накопившиеся текстовые правки. Игровая механика, данные и баланс не менялись;
+тесты 208 → 214.
+
+### Добавлено
+
+- `js/metrika.js`: загрузка `tag.js` с `https://mc.yandex.ru` и `init`
+  счётчика `115331271` (без `ssr` и `ecommerce`); запуск только по
+  `http:`/`https:`, при `file://` данные не отправляются.
+- `index.html`: точечное расширение CSP (`https://mc.yandex.ru` в
+  `script-src`, `img-src`, `connect-src`; `wss://mc.yandex.ru` в
+  `connect-src`), `<noscript>`-пиксель в классе `sr-only`, подключение
+  `js/metrika.js` с `defer` после `js/ui.js`.
+- Цели Метрики: `game_start` в `startGame()`, `game_finish` в
+  `showResults()`; вызовы через `trackGoal()` с проверкой `global.ym`.
+- В публичном README — строка об использовании Яндекс.Метрики.
 
 ### Изменено
 
@@ -12,6 +29,14 @@
   кратко.
 - Уточнены сильные стороны трёх ролей в `js/data.js`: аналитик, продакт-менеджер
   и стратег.
+- `scripts/sync-public.py` копирует `js/metrika.js`; `scripts/check.sh`
+  проверяет его синтаксис.
+
+### Тесты
+
+- 6 QA-тестов 2.3: CSP и белый список доменов, подключение без inline,
+  ограничение протокола, цели, наличие файла в `check.sh` и публичной сборке
+  (`tests/qa.test.js`: 94 → 100; итого 214 pass / 0 fail).
 
 ## [2.2.1] — 2026-12-23
 

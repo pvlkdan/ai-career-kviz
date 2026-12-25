@@ -52,6 +52,16 @@
     }
 
     /**
+     * Цель Яндекс.Метрики. Без счётчика (локальный запуск, блокировщик)
+     * молча ничего не делает.
+     */
+    function trackGoal(goal) {
+        if (typeof global.ym === 'function') {
+            global.ym(115331271, 'reachGoal', goal);
+        }
+    }
+
+    /**
      * Русское склонение существительного «раунд» для целого count.
      * 1 раунд, 2–4 раунда, 5–20 раундов, 21 раунд, 22 раунда, 11 раундов.
      */
@@ -719,6 +729,7 @@
         });
 
         showScreen('screen-end', 'end-title');
+        trackGoal('game_finish');
     }
 
     /* Сценарии */
@@ -730,6 +741,7 @@
         revealing = false;
         stopAnimation();
         state = logic.createGame(selectedRoleId);
+        trackGoal('game_start');
         renderRound();
     }
 

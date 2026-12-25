@@ -21,6 +21,8 @@ const CSS = read('css/styles.css');
 const UI = read('js/ui.js');
 const LOGIC = read('js/logic.js');
 const DATA = read('js/data.js');
+const METRIKA = read('js/metrika.js');
+const CHECK_SH = read('scripts/check.sh');
 
 /* ---------- Границы и мусорные входы ---------- */
 
@@ -3272,4 +3274,64 @@ test('QA 2.2.1: «Назад» сохраняет выбор роли, restart �
     'selectRole не выставляет aria-pressed'
   );
   assert.ok(/byId\('btn-to-intro'\)\.disabled = false/.test(selectRoleFn), 'selectRole не включает «Продолжить»');
+});
+
+/* ---------- Версия 2.3: счётчик Яндекс.Метрики ---------- */
+
+test('QA 2.3: CSP открывает только mc.yandex.ru и без unsafe-inline', () => {
+  const match = HTML.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(match, 'нет meta CSP');
+  const csp = match[1];
+  assert.ok(csp.startsWith("default-src 'none';"), 'default-src должен остаться none');
+  assert.ok(csp.includes("script-src 'self' file: https://mc.yandex.ru;"), 'script-src без mc.yandex.ru');
+  assert.ok(csp.includes("img-src 'self' data: https://mc.yandex.ru;"), 'img-src без mc.yandex.ru');
+  assert.ok(csp.includes('connect-src https://mc.yandex.ru wss://mc.yandex.ru;'), 'connect-src без mc.yandex.ru');
+  assert.ok(csp.includes("style-src 'self' file:;"), 'style-src изменён сверх задачи');
+  assert.ok(csp.includes("base-uri 'none'; form-action 'none'"), 'потеряны base-uri/form-action');
+  assert.equal(/unsafe-inline|unsafe-eval|\*/.test(csp), false, 'CSP ослаблена сверх точечного домена');
+});
+
+test('QA 2.3: счётчик подключён отдельным файлом, пиксель в noscript, без inline', () => {
+  const ui = HTML.indexOf('js/ui.js');
+  const metrika = HTML.indexOf('js/metrika.js" defer');
+  assert.ok(ui > -1 && metrika > ui, 'metrika.js должен идти после ui.js');
+  assert.ok(
+    HTML.includes('<noscript>\n        <div class="sr-only"><img src="https://mc.yandex.ru/watch/115331271" alt=""></div>\n    </noscript>'),
+    'нет noscript-пикселя Метрики в sr-only'
+  );
+  assert.equal(/mc\.yandex\.ru/.test(UI), false, 'в ui.js не должно быть URL Метрики');
+  assert.equal(/ym\(/.test(HTML), false, 'в разметке не должно быть вызовов ym');
+  assert.ok(METRIKA.includes("'https://mc.yandex.ru/metrika/tag.js?id=' + COUNTER_ID"), 'metrika.js грузит tag.js не с mc.yandex.ru');
+  assert.ok(/var COUNTER_ID = 115331271;/.test(METRIKA), 'неверный ID счётчика');
+});
+
+test('QA 2.3: внешние ресурсы разметки — только пиксель Метрики', () => {
+  const urls = (HTML.match(/(?:src|href)="https?:\/\/[^"]+"/g) || []);
+  assert.deepEqual(urls, ['src="https://mc.yandex.ru/watch/115331271"'], 'появились другие внешние ресурсы');
+  assert.ok(/property="og:url" content="https:\/\/pvlkdan\.github\.io\/ai-career-kviz\/"/.test(HTML), 'og:url изменён');
+});
+
+test('QA 2.3: metrika.js работает только по http(s) и без сети при file://', () => {
+  assert.ok(/protocol !== 'http:' && protocol !== 'https:'/.test(METRIKA), 'нет ограничения протокола');
+  assert.ok(/location\.protocol/.test(METRIKA), 'не читается протокол');
+  assert.equal(/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie/.test(METRIKA), false, 'лишние сетевые API в metrika.js');
+  const fileGuard = sliceBetween(METRIKA, "var protocol = global.location.protocol;", "var COUNTER_ID");
+  assert.ok(/return;/.test(fileGuard), 'при file:// нет раннего выхода');
+  assert.ok(/typeof document === 'undefined'/.test(METRIKA), 'нет защиты для Node');
+  assert.equal(/ssr\s*:/.test(METRIKA), false, 'ssr не нужен на статике');
+});
+
+test('QA 2.3: цели game_start и game_finish отправляются безопасно', () => {
+  assert.ok(/function trackGoal\(goal\)/.test(UI), 'нет функции trackGoal');
+  const helper = sliceBetween(UI, 'function trackGoal(goal)', 'function roundsWord');
+  assert.ok(helper.includes("typeof global.ym === 'function'"), 'вызов ym без проверки наличия');
+  assert.ok(helper.includes("global.ym(115331271, 'reachGoal', goal)"), 'неверный вызов reachGoal');
+  const startFn = sliceBetween(UI, 'function startGame()', 'function restart()');
+  assert.ok(startFn.includes("trackGoal('game_start')"), 'нет цели старта в startGame');
+  const resultsFn = sliceBetween(UI, 'function showResults(after)', '/* Сценарии */');
+  assert.ok(resultsFn.includes("trackGoal('game_finish')"), 'нет цели финала в showResults');
+});
+
+test('QA 2.3: metrika.js проверяется и попадает в публичную сборку', () => {
+  assert.ok(/js\/metrika\.js/.test(CHECK_SH), 'check.sh не проверяет js/metrika.js');
 });
